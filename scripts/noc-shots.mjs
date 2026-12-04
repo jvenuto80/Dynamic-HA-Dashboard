@@ -1,12 +1,20 @@
 // Capture NOC-specific screenshots: the servers overview (with switch port
 // strips) and a node flyout with a port selected (showing the linked-node jump
-// + the named entity button). Run against the dev server:
-//   BASE_URL=http://localhost:3000 node scripts/noc-shots.mjs
+// + the named entity button), using the built-in demo home:
+//   node scripts/noc-shots.mjs
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+import { captureTarget, prepareContext } from './demo/mock-ha.mjs';
+
+// Captures use the built-in generic demo home (scripts/demo/) by default, so no
+// real Home Assistant, household or network ever appears in committed media.
+// Capturing a live instance needs GLANCE_CAPTURE_LIVE=1 and BASE_URL, and those
+// images must never be committed.
+const TARGET = await captureTarget();
+const BASE = TARGET.url;
+process.on('exit', () => TARGET.stop());
 const OUT = fileURLToPath(new URL('../screenshots/', import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -14,6 +22,7 @@ async function run() {
   await mkdir(OUT, { recursive: true });
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
+  await prepareContext(ctx, TARGET);
   const page = await ctx.newPage();
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.waitForSelector('.tile, .noc-view, .camera-grid', { timeout: 30000 });
@@ -75,9 +84,11 @@ async function run() {
 
   await browser.close();
   console.log('done →', OUT);
+  TARGET.stop();
 }
 
 run().catch((e) => {
+  TARGET.stop();
   console.error(e);
   process.exit(1);
 });

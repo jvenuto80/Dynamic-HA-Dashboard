@@ -18,8 +18,8 @@
       CustomEvent on window.
     • window.FLOORPLAN.setActive(roomId | null)  — highlight a room
     • window.FLOORPLAN.setLabel(roomId, text)    — e.g. "21.5°C"
-    Room ids: master-bath, storage, bathroom, master-bedroom, hallway,
-              living-room, kitchen, dining-room
+    Sample room ids: bedroom, bathroom, office, living-room, kitchen
+    (a generic example plan; edit ROOMS / OPENINGS below for your home)
 -->
 <style>
   :root {
@@ -104,145 +104,92 @@
     rgb.map((c, i) => Math.round(c * k + base[i] * (1 - k)));
   const css = (rgb, a = 1) => `rgba(${rgb.join(',')},${a})`;
 
-  /* ------------------------------------------------ house data ---------- */
-  // Plan traced from the vacuum map: x → right, y → down, ~100 × 80 units.
+  /* ------------------------------------------------ sample plan ---------- */
+  // A generic sample apartment (not a real home). Replace ROOMS and OPENINGS
+  // with your own plan: x → right, y → down, roughly 80 × 60 units.
   // furniture parts: ['b', x1,y1,x2,y2, z0,z1, mat] box
   //                  ['c', cx,cy, r, z0,z1, mat]     cylinder
   //                  ['f', x1,y1,x2,y2, z, mat, alpha] flat panel (z<0.5 = rug)
+  // Optional `dock: [x, y]` on a room draws a small robot-vacuum dock marker.
   const ROOMS = [
-    { id: 'master-bath', name: 'Master Bath', emoji: '🛁', color: '#34d399',
-      poly: [[16, 3], [52, 3], [52, 19], [44, 19], [44, 13], [16, 13]],
-      label: [30, 8],
+    { id: 'bedroom', name: 'Bedroom', emoji: '🛏️', color: '#60a5fa',
+      poly: rect(5, 5, 35, 30), label: [20, 17],
       stuff: [
-        ['b', 17.5, 4, 27, 10, 0, 1.7, 'white'],          // tub
-        ['f', 18.4, 4.8, 26.1, 9.2, 1.72, 'water', 0.55],
-        ['b', 30, 4, 42, 6.8, 0, 2.35, 'wood'],           // double vanity
-        ['c', 33, 5.4, 1.05, 2.35, 2.7, 'white'],
-        ['c', 39, 5.4, 1.05, 2.35, 2.7, 'white'],
-        ['b', 44.5, 14.6, 45.3, 17, 0, 2.3, 'white'],     // toilet
-        ['c', 46.3, 15.8, 1.05, 0, 1.5, 'white'],
-        ['b', 47.6, 3.8, 51.6, 7.9, 0, 0.25, 'white'],    // shower base
-        ['b', 47.6, 3.8, 47.9, 7.9, 0, 4.6, 'glass'],     // shower glass
-        ['b', 47.6, 7.6, 51.6, 7.9, 0, 4.6, 'glass'],
+        ['f', 9, 9, 28, 26, 0.06, 'fab', 0.10],           // rug
+        ['b', 5.5, 10, 6.4, 22, 0, 3.4, 'wood2'],         // headboard
+        ['b', 6.4, 10.5, 18, 21.5, 0, 1.5, 'wood'],       // bed frame
+        ['b', 6.8, 11, 17.6, 21, 1.5, 2.3, 'white'],      // mattress
+        ['b', 7.2, 11.6, 9.6, 15.6, 2.3, 3.0, 'white'],   // pillows
+        ['b', 7.2, 16, 9.6, 20.2, 2.3, 3.0, 'white'],
+        ['b', 10.6, 11, 17.6, 21, 2.3, 2.55, 'fab'],      // duvet
+        ['b', 5.6, 7.4, 8.4, 9.6, 0, 1.9, 'wood'],        // nightstand
+        ['b', 24, 5.6, 33, 7.8, 0, 2.6, 'wood'],          // dresser
+        ['c', 32, 27, 0.85, 0, 1, 'pot'],                 // plant
+        ['c', 32, 27, 1.5, 1, 2.4, 'leaf'],
       ] },
 
-    { id: 'storage', name: 'Storage', emoji: '📦', color: '#4ade80',
-      poly: rect(55, 16, 70, 23), label: [62.5, 19.5], small: true,
+    { id: 'bathroom', name: 'Bathroom', emoji: '🚿', color: '#34d399',
+      poly: rect(37, 5, 52, 25), label: [44.5, 15], small: true,
       stuff: [
-        ['b', 55.8, 16.5, 68, 18.3, 0, 3.8, 'fab2'],      // shelving
-        ['b', 56.6, 19.6, 59.2, 21.6, 0, 1.3, 'wood'],    // boxes
-        ['b', 60.2, 19.9, 62.4, 21.9, 0, 1.0, 'wood2'],
+        ['b', 38, 6, 46, 10.5, 0, 1.7, 'white'],          // tub
+        ['f', 38.8, 6.7, 45.2, 9.8, 1.72, 'water', 0.55],
+        ['b', 48.4, 6, 51.4, 12, 0, 2.35, 'wood'],        // vanity
+        ['c', 49.9, 9, 1.0, 2.35, 2.7, 'white'],
+        ['b', 49.6, 19, 51.4, 21.4, 0, 2.2, 'white'],     // toilet
+        ['c', 48.5, 20.2, 1.0, 0, 1.4, 'white'],
       ] },
 
-    { id: 'bathroom', name: 'Bath', emoji: '🚿', color: '#fbbf24',
-      poly: rect(44, 21, 53, 32), label: [48.5, 26.5], small: true,
+    { id: 'office', name: 'Office', emoji: '💻', color: '#a78bfa',
+      poly: rect(54, 5, 80, 25), label: [67, 15],
       stuff: [
-        ['b', 44.6, 21.6, 48.2, 23.9, 0, 2.35, 'wood'],   // vanity
-        ['c', 46.4, 22.7, 0.95, 2.35, 2.7, 'white'],
-        ['b', 49.8, 21.6, 52.6, 24.4, 0, 2.8, 'white'],   // washer
-        ['f', 50.1, 21.9, 52.3, 24.1, 2.82, 'dark', 0.5],
-        ['b', 46.2, 31.2, 48.6, 31.9, 0, 2.2, 'white'],   // toilet
-        ['c', 47.4, 30, 1.0, 0, 1.4, 'white'],
-      ] },
-
-    { id: 'master-bedroom', name: 'Master Bedroom', emoji: '🛏️', color: '#60a5fa',
-      poly: rect(8, 15, 42, 42), label: [25, 28],
-      stuff: [
-        ['f', 12, 20, 31, 36, 0.06, 'fab', 0.10],         // rug
-        ['b', 8.5, 20.5, 9.4, 33, 0, 3.4, 'wood2'],       // headboard
-        ['b', 9.4, 21, 22, 32.5, 0, 1.5, 'wood'],         // bed frame
-        ['b', 9.8, 21.5, 21.4, 32, 1.5, 2.3, 'white'],    // mattress
-        ['b', 10.2, 22.2, 12.8, 26.4, 2.3, 3.0, 'white'], // pillows
-        ['b', 10.2, 27.1, 12.8, 31.3, 2.3, 3.0, 'white'],
-        ['b', 13.8, 21.5, 21.4, 32, 2.3, 2.55, 'fab'],    // duvet
-        ['b', 8.6, 17.8, 11.4, 20, 0, 1.9, 'wood'],       // nightstands
-        ['b', 8.6, 33.5, 11.4, 35.7, 0, 1.9, 'wood'],
-        ['b', 26, 15.8, 36, 18.2, 0, 2.6, 'wood'],        // dresser
-        ['c', 10.4, 40, 0.85, 0, 1, 'pot'],               // plant
-        ['c', 10.4, 40, 1.5, 1, 2.4, 'leaf'],
-        ['c', 10.4, 40, 1.0, 2.4, 3.2, 'leaf'],
-      ] },
-
-    { id: 'hallway', name: 'Hallway', emoji: '🚶', color: '#818cf8',
-      poly: [[55, 25], [61, 25], [61, 39], [88, 39], [88, 47],
-             [46, 47], [46, 34], [55, 34]],
-      label: [71, 43], small: true,
-      stuff: [
-        ['f', 63, 40.8, 85, 45.2, 0.06, 'fab', 0.09],     // runner
-        ['c', 86, 41.2, 0.8, 0, 0.95, 'pot'],             // plant
-        ['c', 86, 41.2, 1.35, 0.95, 2.5, 'leaf'],
+        ['b', 70, 6, 79, 10, 0, 2.5, 'wood'],             // desk
+        ['f', 72.5, 6.6, 76.5, 7.2, 2.52, 'dark', 0.8],   // monitor base
+        ['b', 72.5, 6.4, 76.5, 6.9, 2.6, 4.6, 'dark'],    // monitor
+        ['c', 74.5, 12, 1.2, 0, 1.6, 'fab2'],             // chair
+        ['b', 55, 6, 57, 18, 0, 5.0, 'wood2'],            // bookcase
+        ['c', 77, 22, 0.85, 0, 1, 'pot'],                 // plant
+        ['c', 77, 22, 1.4, 1, 2.6, 'leaf'],
       ] },
 
     { id: 'living-room', name: 'Living Room', emoji: '🛋️', color: '#38bdf8',
-      poly: rect(15, 45, 44, 76), label: [29, 60],
+      poly: rect(5, 32, 45, 62), label: [25, 46],
       stuff: [
-        ['f', 19, 50, 37, 70, 0.06, 'fab', 0.10],         // rug
-        ['b', 15.5, 49.6, 21.4, 51.2, 0, 2.4, 'fab2'],    // sofa arm
-        ['b', 15.5, 51.2, 16.9, 69, 0, 2.9, 'fab2'],      // sofa back
-        ['b', 16.9, 51.2, 21.4, 69, 0, 1.9, 'fab'],       // seats
-        ['b', 21.4, 62.5, 27, 69, 0, 1.9, 'fab'],         // chaise
-        ['b', 15.5, 69, 21.4, 70.6, 0, 2.4, 'fab2'],      // sofa arm
-        ['b', 25.5, 55.5, 31, 59.5, 0, 1.25, 'wood'],     // coffee table
-        ['b', 31.5, 62.5, 35.8, 67, 0, 1.8, 'fab'],       // armchair
-        ['b', 35.2, 62.5, 36.1, 67, 0, 2.6, 'fab2'],
-        ['b', 26, 45.4, 38, 47.4, 0, 1.4, 'wood'],        // media console
-        ['b', 27.6, 45.3, 36.4, 45.85, 2.3, 5.0, 'dark'], // wall TV
-        ['c', 17.6, 73.4, 0.85, 0, 1, 'pot'],             // plant
-        ['c', 17.6, 73.4, 1.5, 1, 2.6, 'leaf'],
-        ['c', 17.6, 73.4, 1.0, 2.6, 3.4, 'leaf'],
-      ] },
-
-    { id: 'kitchen', name: 'Kitchen', emoji: '🍳', color: '#cbd5e1',
-      poly: rect(46, 49, 68, 76), label: [57, 55],
-      stuff: [
-        ['b', 52, 58, 63, 63.4, 0, 2.6, 'wood2'],         // island
-        ['b', 51.6, 57.6, 63.4, 63.8, 2.6, 3.0, 'white'], // island top
-        ['f', 53.4, 58.6, 57.4, 62.8, 3.02, 'dark', 0.65],// cooktop
-        ['c', 54.4, 65.6, 0.85, 0, 1.8, 'wood'],          // stools
-        ['c', 57.6, 65.6, 0.85, 0, 1.8, 'wood'],
-        ['c', 60.8, 65.6, 0.85, 0, 1.8, 'wood'],
-        ['b', 46.6, 71.2, 67, 75, 0, 2.6, 'wood2'],       // counter run
-        ['b', 46.3, 70.9, 67.3, 75.2, 2.6, 3.0, 'white'],
-        ['f', 56, 72, 59, 74, 3.02, 'metal', 0.8],        // sink
-        ['b', 64.8, 49.8, 67.7, 52.8, 0, 5.2, 'metal'],   // fridge
-      ] },
-
-    { id: 'dining-room', name: 'Dining Room', emoji: '🍽️', color: '#f59e0b',
-      poly: rect(70, 48, 99, 76), label: [80, 53],
-      stuff: [
-        ['f', 74.5, 54.5, 93.5, 69.5, 0.06, 'fab', 0.08], // rug
-        ['b', 79.2, 54.6, 81.6, 55.2, 0, 2.9, 'fab2'],    // chairs (north)
-        ['b', 79.2, 55.2, 81.6, 57.2, 0, 1.6, 'fab'],
-        ['b', 83.0, 54.6, 85.4, 55.2, 0, 2.9, 'fab2'],
-        ['b', 83.0, 55.2, 85.4, 57.2, 0, 1.6, 'fab'],
-        ['b', 86.8, 54.6, 89.2, 55.2, 0, 2.9, 'fab2'],
-        ['b', 86.8, 55.2, 89.2, 57.2, 0, 1.6, 'fab'],
-        ['b', 78.5, 58, 89.5, 64, 0, 2.4, 'wood2'],       // table
-        ['b', 78, 57.6, 90, 64.4, 2.4, 2.8, 'wood'],
-        ['b', 79.2, 64.8, 81.6, 66.8, 0, 1.6, 'fab'],     // chairs (south)
-        ['b', 79.2, 66.8, 81.6, 67.4, 0, 2.9, 'fab2'],
-        ['b', 83.0, 64.8, 85.4, 66.8, 0, 1.6, 'fab'],
-        ['b', 83.0, 66.8, 85.4, 67.4, 0, 2.9, 'fab2'],
-        ['b', 86.8, 64.8, 89.2, 66.8, 0, 1.6, 'fab'],
-        ['b', 86.8, 66.8, 89.2, 67.4, 0, 2.9, 'fab2'],
-        ['b', 96.4, 57, 98.7, 69, 0, 2.5, 'wood'],        // sideboard
+        ['f', 10, 37, 34, 57, 0.06, 'fab', 0.10],         // rug
+        ['b', 5.5, 38, 7, 56, 0, 2.9, 'fab2'],            // sofa back
+        ['b', 7, 38, 11.5, 56, 0, 1.9, 'fab'],            // seats
+        ['b', 17, 43, 23, 49, 0, 1.25, 'wood'],           // coffee table
+        ['b', 26, 52, 31, 57, 0, 1.8, 'fab'],             // armchair
+        ['b', 42.5, 39, 44.5, 53, 0, 1.4, 'wood'],        // media console
+        ['b', 44.4, 40.5, 44.95, 51.5, 2.3, 5.0, 'dark'], // wall TV
+        ['c', 8, 59.5, 0.85, 0, 1, 'pot'],                // plant
+        ['c', 8, 59.5, 1.5, 1, 2.6, 'leaf'],
       ],
-      dock: [95, 52] },
+      dock: [40, 60] },
+
+    { id: 'kitchen', name: 'Kitchen', emoji: '🍳', color: '#f59e0b',
+      poly: rect(47, 27, 80, 62), label: [63, 33],
+      stuff: [
+        ['b', 56, 42, 68, 47.4, 0, 2.6, 'wood2'],         // island
+        ['b', 55.6, 41.6, 68.4, 47.8, 2.6, 3.0, 'white'], // island top
+        ['c', 58, 50, 0.85, 0, 1.8, 'wood'],              // stools
+        ['c', 62, 50, 0.85, 0, 1.8, 'wood'],
+        ['c', 66, 50, 0.85, 0, 1.8, 'wood'],
+        ['b', 47.6, 57, 79, 61.4, 0, 2.6, 'wood2'],       // counter run
+        ['b', 47.3, 56.7, 79.3, 61.7, 2.6, 3.0, 'white'],
+        ['f', 60, 58, 63, 60, 3.02, 'metal', 0.8],        // sink
+        ['b', 76, 28, 79.4, 31.4, 0, 5.2, 'metal'],       // fridge
+      ] },
   ];
 
   // Doors / openings: gaps cut into any wall lying on the given axis line
   // (|wall - at| <= tol) across `range` on the other axis. Walls on both
   // sides of a shared boundary get cut, and a floor threshold bridges them.
   const OPENINGS = [
-    { axis: 'y', at: 14,   tol: 1.6, range: [36.5, 41.5] }, // master bath ↔ master bedroom
-    { axis: 'x', at: 44,   tol: 2.5, range: [35, 41] },     // master bedroom ↔ hallway
-    { axis: 'x', at: 54,   tol: 1.6, range: [26, 31] },     // bathroom ↔ hallway
-    { axis: 'y', at: 24,   tol: 1.6, range: [56, 60] },     // storage ↔ hallway
-    { axis: 'x', at: 70,   tol: 1.0, range: [17.5, 21.5] }, // storage outer door
-    { axis: 'x', at: 45,   tol: 1.6, range: [44, 77] },     // living ↔ kitchen (open plan)
-    { axis: 'y', at: 48,   tol: 1.6, range: [46, 57] },     // kitchen ↔ hallway (open corner)
-    { axis: 'y', at: 47.5, tol: 1.0, range: [70, 88] },     // hallway ↔ dining (wide open)
-    { axis: 'x', at: 69,   tol: 1.5, range: [65, 73] },     // kitchen ↔ dining
+    { axis: 'x', at: 36,   tol: 1.6, range: [12, 17] },  // bedroom ↔ bathroom
+    { axis: 'y', at: 31,   tol: 1.6, range: [26, 33] },  // bedroom ↔ living room
+    { axis: 'y', at: 26,   tol: 1.6, range: [40, 46] },  // bathroom ↔ kitchen
+    { axis: 'y', at: 26,   tol: 1.6, range: [62, 70] },  // office ↔ kitchen
+    { axis: 'x', at: 46,   tol: 1.6, range: [36, 58] },  // living room ↔ kitchen (open plan)
   ];
 
   /* ------------------------------------------------ geometry ------------ */

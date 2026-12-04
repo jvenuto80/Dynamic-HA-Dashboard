@@ -23,10 +23,11 @@ connection.json
 scripts/lovelace-dump.json
 scripts/views.json
 
-# Screenshots contain personal data; a curated subset is force-added
+# Screenshots: only the curated demo-data set is force-added (see README,
+# "Regenerating screenshots"); never commit captures of a real instance
 screenshots
 
-# Recorded clips: raw webm scratch is throwaway; the curated mp4/jpg are force-added
+# Recorded clips: raw webm scratch is throwaway; the curated demo mp4/gif/jpg are force-added
 media/.raw
 media
 
@@ -38,3 +39,6 @@ my-dashboard-layout.backup.json
 
 # Local shared-settings state (synced app preferences; dev-server copy)
 settings.json
+
+# Demo-capture scratch
+.demo-tmp

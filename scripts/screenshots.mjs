@@ -1,11 +1,19 @@
 // One-off screenshot capture of the dashboard's features using Playwright.
-// Drives the running dev server (default http://localhost:3000) at a tablet
+// Starts the demo server (generic mock data) and captures at a tablet
 // viewport and writes PNGs to ./screenshots. Run: node scripts/screenshots.mjs
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+import { captureTarget, prepareContext } from './demo/mock-ha.mjs';
+
+// Captures use the built-in generic demo home (scripts/demo/) by default, so no
+// real Home Assistant, household or network ever appears in committed media.
+// Capturing a live instance needs GLANCE_CAPTURE_LIVE=1 and BASE_URL, and those
+// images must never be committed.
+const TARGET = await captureTarget();
+const BASE = TARGET.url;
+process.on('exit', () => TARGET.stop());
 const OUT = fileURLToPath(new URL('../screenshots/', import.meta.url));
 const VIEWPORT = { width: 1920, height: 1080 };
 
@@ -30,10 +38,13 @@ async function closeFlyout(page) {
     // The close button INSIDE the open panel (there are stray .detail-close
     // buttons in other, closed panels — target only the open one).
     const closeBtn = page.locator('.detail-panel.open .detail-close').first();
-    if (await closeBtn.count()) await closeBtn.click().catch(() => {});
+    if (await closeBtn.count()) await closeBtn.click({ timeout: 1500 }).catch(() => {});
+    await sleep(400);
+    // Once closed, the overlay detaches; clicking it would wait out the timeout.
+    if (!(await overlay.count())) return;
     // The overlay's own click handler also closes the panel; click a corner
     // well away from the flyout body as a fallback.
-    await overlay.click({ position: { x: 4, y: 4 } }).catch(() => {});
+    await overlay.click({ position: { x: 4, y: 4 }, timeout: 1500 }).catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
     await sleep(450);
   }
@@ -45,6 +56,7 @@ async function run() {
   await mkdir(OUT, { recursive: true });
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2 });
+  await prepareContext(ctx, TARGET);
   const page = await ctx.newPage();
 
   // 1. Main + each sidebar view.
@@ -116,7 +128,8 @@ async function run() {
       // Open its detail via the "more" dots (tapping the body would toggle off).
       const more = tile.locator('.tile-more');
       if (!(await more.count())) continue;
-      await more.click().catch(() => {});
+      // dispatchEvent: a slide-dim tile's pointer handlers swallow a synthetic mouse click.
+      await more.dispatchEvent('click').catch(() => {});
       const isLight = await page
         .waitForSelector('.detail-panel.open .light-slider', { timeout: 3000 })
         .then(() => true)
@@ -281,6 +294,7 @@ async function run() {
     isMobile: true,
     hasTouch: true,
   });
+  await prepareContext(phone, TARGET);
   const phonePage = await phone.newPage();
   await phonePage.goto(BASE, { waitUntil: 'networkidle' });
   await waitReady(phonePage);
@@ -291,9 +305,11 @@ async function run() {
 
   await browser.close();
   console.log('done →', OUT);
+  TARGET.stop();
 }
 
 run().catch((e) => {
+  TARGET.stop();
   console.error(e);
   process.exit(1);
 });

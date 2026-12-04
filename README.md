@@ -178,6 +178,22 @@ private addresses. Documented examples such as `192.168.1.10`, `10.0.0.10`, and
 half of the check is skipped and only the generic address rules run. A matched
 denylist term is never printed.
 
+### Regenerating screenshots and clips
+
+Committed images are captured from a built-in **demo home** (generic people,
+rooms, devices and servers served by a mocked Home Assistant), never from a real
+instance. With Playwright and `ffmpeg` installed:
+
+```bash
+npm run screenshots   # screenshots/*.png
+npm run shots:noc     # screenshots/10-noc.png, 11-noc-port-flyout.png
+npm run record        # media/*.mp4, *.gif, *.jpg (CLIPS=02,04 re-records only those)
+```
+
+Each script starts its own dev server with the demo data in `scripts/demo/`.
+Capturing a live instance needs `GLANCE_CAPTURE_LIVE=1` plus `BASE_URL`, and
+those images must not be committed.
+
 ## License
 
 Copyright (c) 2026 jvenuto80. All rights reserved. See [LICENSE](./LICENSE).
