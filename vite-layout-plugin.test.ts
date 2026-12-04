@@ -120,7 +120,7 @@ describe('layout API security', () => {
     expect(httpsRequest).not.toHaveBeenCalled();
   });
 
-  it.each(['10.0.30.159', '192.168.1.10', '[::ffff:192.168.1.10]', '[fd00::1234]'])('allows LAN APIs at %s', async (host) => {
+  it.each(['10.0.0.10', '192.168.1.10', '[::ffff:192.168.1.10]', '[fd00::1234]'])('allows LAN APIs at %s', async (host) => {
     const result = await request('/fetch-json', { method: 'POST', body: { url: `http://${host}/api` } });
     expect(result.status).toBe(200);
     expect(httpRequest).toHaveBeenCalledTimes(1);

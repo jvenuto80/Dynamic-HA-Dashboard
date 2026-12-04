@@ -145,8 +145,13 @@ export interface DashView {
   /** Special render kind for non-tile views. Defaults to a sectioned tile grid.
    *  'media' auto-fills with every media_player, showing only active ones. */
   kind?: 'tiles' | 'cameras' | 'sensors' | 'media';
-  /** Scene entity_ids (from the scenes catalog) relevant to this view. */
+  /** Scene entity_ids shown as pills on this view. */
   scenes?: string[];
+  /** Optional pill label, icon and color, keyed by scene entity_id.
+   *  Missing pieces fall back to the friendly name, `mdi-palette`, and `#6366f1`. */
+  sceneStyles?: Record<string, { name?: string; icon?: string; color?: string }>;
+  /** Explicit cameras for `kind: 'cameras'`. Missing or empty auto-discovers every `camera.*`. */
+  cameras?: { entity_id: string; name?: string }[];
   /** Legacy flat sections; auto-converted to single-column rows when `rows` is absent. */
   sections: DashSection[];
   /** Rich row/column layout. When present, takes precedence over `sections`. */
@@ -264,7 +269,7 @@ export interface NocPort {
   /** Optional connectivity entity (binary_sensor / device_tracker). When it
    *  reads "off"/unavailable the port renders as disconnected. */
   linkEntity?: string;
-  /** Optional PoE switch entity (e.g. switch.usw_port_5_poe). Enables the PoE
+  /** Optional PoE switch entity (e.g. switch.poe_port). Enables the PoE
    *  badge, an on/off toggle and (as a fallback) the power-cycle action. */
   poeEntity?: string;
   /** Optional `button.*_power_cycle` entity (UniFi exposes one per PoE port).

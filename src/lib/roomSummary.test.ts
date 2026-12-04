@@ -242,22 +242,22 @@ describe('redundantGroups', () => {
 describe('collapseSubEntities', () => {
   it('folds same-device, same-domain entities whose name extends the main one', () => {
     const states: HassEntities = {
-      'light.hexa': ent('light.hexa', 'on', { friendly_name: 'Glide Hexa' }),
-      'light.hexa_seg_1': ent('light.hexa_seg_1', 'off', { friendly_name: 'Glide Hexa Segment 001' }),
-      'light.hexa_seg_2': ent('light.hexa_seg_2', 'on', { friendly_name: 'Glide Hexa Segment 002' }),
-      'switch.hexa_power': ent('switch.hexa_power', 'on', { friendly_name: 'Glide Hexa Power Switch' }),
-      'light.group': ent('light.group', 'on', { friendly_name: 'Glide Hexa Group' }),
+      'light.panel': ent('light.panel', 'on', { friendly_name: 'LED Panel' }),
+      'light.panel_seg_1': ent('light.panel_seg_1', 'off', { friendly_name: 'LED Panel Segment 001' }),
+      'light.panel_seg_2': ent('light.panel_seg_2', 'on', { friendly_name: 'LED Panel Segment 002' }),
+      'switch.panel_power': ent('switch.panel_power', 'on', { friendly_name: 'LED Panel Power Switch' }),
+      'light.group': ent('light.group', 'on', { friendly_name: 'LED Panel Group' }),
     };
     const deviceIds = {
-      'light.hexa': 'd1',
-      'light.hexa_seg_1': 'd1',
-      'light.hexa_seg_2': 'd1',
-      'switch.hexa_power': 'd1',
+      'light.panel': 'd1',
+      'light.panel_seg_1': 'd1',
+      'light.panel_seg_2': 'd1',
+      'switch.panel_power': 'd1',
     };
     const out = collapseSubEntities(Object.keys(states), states, deviceIds);
     expect(out).toEqual([
-      { id: 'light.hexa', children: ['light.hexa_seg_1', 'light.hexa_seg_2'] },
-      { id: 'switch.hexa_power', children: [] }, // other domain
+      { id: 'light.panel', children: ['light.panel_seg_1', 'light.panel_seg_2'] },
+      { id: 'switch.panel_power', children: [] }, // other domain
       { id: 'light.group', children: [] }, // no device
     ]);
   });

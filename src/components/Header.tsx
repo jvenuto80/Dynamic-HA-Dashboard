@@ -24,7 +24,7 @@ interface Props {
   hidePeople?: boolean;
 }
 
-/** Join names naturally: "Jeff", "Jeff & Carissa", "Jeff, Carissa & Sam". */
+/** Join names naturally: "Alex", "Alex & Sam", "Alex, Sam & Jordan". */
 function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? '';
   if (names.length === 2) return `${names[0]} & ${names[1]}`;

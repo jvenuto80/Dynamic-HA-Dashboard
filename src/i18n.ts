@@ -353,6 +353,9 @@ const ru = {
   // Camera
   cam_close: 'Закрыть',
   cam_live: 'Прямой эфир',
+  cam_add: 'Добавить камеру',
+  cam_remove: 'Удалить камеру',
+  cam_auto_hint: 'Пока список не сохранён, показаны все камеры. Добавление оставляет только выбранные.',
   cam_offline: 'Не в сети',
 
   // Climate
@@ -886,6 +889,9 @@ const en: typeof ru = {
 
   cam_close: 'Close',
   cam_live: 'Live',
+  cam_add: 'Add camera',
+  cam_remove: 'Remove camera',
+  cam_auto_hint: 'Every camera is shown until you save a list. Adding a camera keeps only the ones you pick.',
   cam_offline: 'Offline',
 
   climate_off: 'Off',
@@ -1406,6 +1412,9 @@ const de: typeof ru = {
 
   cam_close: 'Schließen',
   cam_live: 'Live',
+  cam_add: 'Kamera hinzufügen',
+  cam_remove: 'Kamera entfernen',
+  cam_auto_hint: 'Es werden alle Kameras gezeigt, bis Sie eine Liste speichern. Hinzufügen behält nur die ausgewählten.',
   cam_offline: 'Offline',
 
   climate_off: 'Aus',
@@ -1924,6 +1933,9 @@ const fr: typeof ru = {
 
   cam_close: 'Fermer',
   cam_live: 'En direct',
+  cam_add: 'Ajouter une caméra',
+  cam_remove: 'Retirer la caméra',
+  cam_auto_hint: 'Toutes les caméras s\'affichent tant qu\'aucune liste n\'est enregistrée. En ajouter une ne conserve que celles choisies.',
   cam_offline: 'Hors ligne',
 
   climate_off: 'Éteint',
@@ -2442,6 +2454,9 @@ const pl: typeof ru = {
 
   cam_close: 'Zamknij',
   cam_live: 'Na żywo',
+  cam_add: 'Dodaj kamerę',
+  cam_remove: 'Usuń kamerę',
+  cam_auto_hint: 'Wyświetlane są wszystkie kamery, dopóki nie zapiszesz listy. Dodanie zostawia tylko wybrane.',
   cam_offline: 'Offline',
 
   climate_off: 'Wył.',
@@ -2960,6 +2975,9 @@ const nl: typeof ru = {
 
   cam_close: 'Sluiten',
   cam_live: 'Live',
+  cam_add: 'Camera toevoegen',
+  cam_remove: 'Camera verwijderen',
+  cam_auto_hint: 'Alle camera\'s worden getoond tot je een lijst opslaat. Toevoegen bewaart alleen de gekozen camera\'s.',
   cam_offline: 'Offline',
 
   climate_off: 'Uit',
@@ -3469,6 +3487,9 @@ const es: typeof ru = {
 
   cam_close: 'Cerrar',
   cam_live: 'En directo',
+  cam_add: 'Añadir cámara',
+  cam_remove: 'Quitar cámara',
+  cam_auto_hint: 'Se muestran todas las cámaras hasta que guardes una lista. Añadir deja solo las que elijas.',
   cam_offline: 'Sin conexión',
   climate_off: 'Apagado',
   tile_details: 'Detalles',

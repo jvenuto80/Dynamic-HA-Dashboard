@@ -36,7 +36,7 @@ Decision: leaving as `localStorage` for now since it works on a single device.
 ## Features
 
 - [x] ~~**Music Assistant "play media" tile**~~ — a control like the one on
-  `home.djphoria.com/lovelace/4`: pick a speaker/target media_player, then
+  a Lovelace media card: pick a speaker/target media_player, then
   search & pick something to play via Music Assistant. **Done (0.9.8.0):**
   `MusicAssistantSearch` flyout searches the MA library and taps-to-play on any
   MA player (filtered via the entity registry); see also the auto "Now Playing"
@@ -118,13 +118,13 @@ Decision: leaving as `localStorage` for now since it works on a single device.
 ### Living, ambient feel
 
 - [x] ~~Time-of-day ambiance — warm gradient at night, cool in morning (drive from
-  `sensor.time_based_color_temp`).~~
+  `sensor.example_color_temp`).~~
 - [x] ~~Weather-reactive backdrop — subtle particle layer tied to weather entity.~~
   Added lightning flashes during thunderstorms (`?precip=storm` / `?storm=1`
   preview) and an "Ambient effects" on/off toggle in Settings → Appearance.
 - [x] ~~Live light color — a light tile's glow matches its real RGB/kelvin.~~
 - [x] ~~Dynamic greeting — the header now greets whoever is actually home based on
-  the `person.*` states ("Good night, Jeff & Carissa!" / just one name / no name
+  the `person.*` states ("Good night, Alex & Sam!" / just one name / no name
   when nobody's home), in config order.~~
 
 ### Depth & materials

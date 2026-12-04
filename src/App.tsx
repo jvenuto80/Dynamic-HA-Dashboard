@@ -28,7 +28,7 @@ import { viewRows } from './lib/layout';
 import { effectiveSize, sizeToSpan } from './lib/tileSize';
 import { getSettings } from './settings';
 import { runNavTransition } from './lib/viewTransition';
-import { scenes, HA_TOKEN } from './config';
+import { HA_TOKEN } from './config';
 import type { RoomEntity, DashView } from './types';
 import { isRoomTile, roomAreaId, roomSummaryOpts } from './lib/roomTile';
 
@@ -271,26 +271,33 @@ export default function App() {
     }
   }, [entities, callHA]);
 
+  const layoutReady = layout.loaded;
   const view = views.find((v) => v.id === activeView) ?? views[0];
-  // Resolve the view's scene list in its configured order. Scenes that aren't in
-  // the static catalog still render using their HA friendly name and a default look.
+  // Resolve the view's scene list in its configured order. Names, icons and
+  // colors come from view.sceneStyles when set, otherwise friendly_name /
+  // mdi-palette / the default indigo.
   const viewScenes = useMemo(() => {
-    if (!view.scenes) return [];
+    if (!view?.scenes) return [];
+    const styles = view.sceneStyles ?? {};
     return view.scenes
       .filter((id) => entities[id])
       .map((id) => {
-        const known = scenes.find((s) => s.entity_id === id);
-        if (known) return known;
-        const name = String(entities[id]?.attributes.friendly_name ?? id);
-        return { entity_id: id, name, icon: 'mdi-palette', color: '#6366f1' };
+        const style = styles[id];
+        const friendly = entities[id]?.attributes.friendly_name;
+        return {
+          entity_id: id,
+          name: style?.name ?? (typeof friendly === 'string' && friendly ? friendly : id),
+          icon: style?.icon ?? 'mdi-palette',
+          color: style?.color ?? '#6366f1',
+        };
       });
-  }, [view.scenes, entities]);
+  }, [view, entities]);
 
   return (
     <div className={`app ${editing ? 'app-editing' : ''}`}>
       <AmbientBackdrop entities={entities} />
       <Sidebar
-        views={views}
+        views={layoutReady ? views : []}
         activeView={activeView}
         editing={editing}
         onNavigate={goToView}
@@ -303,11 +310,15 @@ export default function App() {
         <Header
           entities={entities}
           getForecast={getForecast}
-          hideGreeting={view.hideGreeting}
-          hideWeather={view.hideWeather}
-          hidePeople={view.hidePeople}
+          hideGreeting={layoutReady ? view.hideGreeting : undefined}
+          hideWeather={layoutReady ? view.hideWeather : undefined}
+          hidePeople={layoutReady ? view.hidePeople : undefined}
         />
 
+        {!layoutReady ? (
+          <SkeletonGrid view={{ id: 'loading', name: '', icon: 'mdi-home', sections: [] }} />
+        ) : (
+        <>
         {view.kind !== 'cameras' && view.kind !== 'sensors' && (
           <GlanceStrip
             entities={entities}
@@ -452,9 +463,11 @@ export default function App() {
             <ScenePills entities={entities} onToggle={toggleEntity} scenes={viewScenes} />
           </div>
         )}
+        </>
+        )}
       </main>
 
-      <PageDots views={views} activeView={activeView} onJump={goToView} />
+      {layoutReady && <PageDots views={views} activeView={activeView} onJump={goToView} />}
 
       <PullRefreshIndicator innerRef={ptrRef} />
       {showAssistFab && !assistOpen && <AssistFab onOpen={() => setAssistOpen(true)} />}
@@ -599,12 +612,10 @@ export default function App() {
 
 /** Shimmer placeholders shown while the first entity snapshot is loading.
  *
- *  The layout (rows/columns/tiles + their sizes) is already known at boot — it
- *  loads from the add-on independently of the Home Assistant connection — so the
- *  skeleton mirrors the *actual* current view: same row/column headings, same
- *  tile counts, same spans. When the first entity snapshot streams in and the
- *  real grid renders, tiles land exactly where their placeholders were, so there
- *  is no layout shift or reflow. */
+ *  Once `/layout` has answered, the skeleton mirrors the saved view (same
+ *  row/column headings, tile counts and spans) so the real grid lands without
+ *  a reflow. Before that first response, a generic block is shown instead of
+ *  the starter dashboard. */
 function SkeletonGrid({ view }: { view: DashView }) {
   const rows = viewRows(view);
   const compact = getSettings().compactSections && view.kind !== 'sensors';

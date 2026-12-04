@@ -79,6 +79,20 @@ host port does not authenticate that request.
   leaving edit mode. Use **Retry save** before closing or reloading the page;
   failed changes remain in memory until they are successfully saved.
 
+### Personalising
+
+Nothing personal is baked into the app. The first-run layout is the generic
+starter (`light.living_room`, `climate.thermostat`, `scene.good_morning`, …).
+
+- **Cameras** — edit a Cameras page to add or remove cameras, or set `cameras`
+  (`{ "entity_id", "name?" }`) on that view in `layouts.json`. An empty list
+  shows every `camera.*` entity.
+- **Scene pills** — `scenes` on a view is the entity ids. Optional `sceneStyles`
+  (keyed by entity id) sets `name`, `icon`, and `color`.
+- **People** — every `person.*` entity is discovered. To fix order or names, set
+  `people` in `settings.json` (synced through `/settings`) to
+  `[{ "entity_id": "person.alex", "name": "Alex" }]`.
+
 ### Bringing an existing layout over
 
 If you already built a dashboard on another device:

@@ -20,8 +20,8 @@ const ROOM_LAYOUT = [
             title: 'Summary',
             entities: [
               {
-                entity_id: 'glance.room.gostinaia',
-                areaId: 'gostinaia',
+                entity_id: 'glance.room.living_room',
+                areaId: 'living_room',
                 name: 'Living Room',
                 size: '2x1',
                 type: 'room',

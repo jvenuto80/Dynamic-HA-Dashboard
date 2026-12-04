@@ -1,4 +1,14 @@
 # Changelog
+
+## Unreleased
+
+- **Privacy: no personal home in the published code.** The starter dashboard is
+  the generic `layouts.template.json`. Camera pages read an optional `cameras`
+  list on the view (or auto-discover every `camera.*`). Scene pills take
+  optional `sceneStyles`. People order and display names are a synced `people`
+  setting. A pre-push hook and CI job scan for private addresses and an
+  optional denylist kept outside the repo.
+
 ## 2.2.2
 
 - **Security: stored connection authentication.** The server now verifies the
@@ -517,7 +527,7 @@
     at-a-glance People button now list every `person.*` entity automatically (a
     `config.persons` entry still overrides a display name).
   - **Weather auto-discovers + is selectable.** Fixes the weather widget
-    disappearing when the hard-coded `weather.forecast_home_2` entity didn't
+    disappearing when a previously hard-coded weather entity didn't
     exist. The header forecast and ambient backdrop now resolve any `weather.*`
     entity, and a new **Settings → Appearance → Weather entity** picker lets you
     choose which one (or leave it on **Auto**).

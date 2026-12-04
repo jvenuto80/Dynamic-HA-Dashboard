@@ -32,6 +32,7 @@ import { CalendarTile } from './CalendarTile';
 import { RoomTile } from './RoomTile';
 import { groupMediaPlayers, pickRepresentative, deviceNameKey, collapseSpeakerGroups, mediaConfigFor as computeMediaConfig, artworkPickerExclusions } from '../lib/mediaDevices';
 import { cameraProxyUrl } from '../hooks/useCameraFeed';
+import { cameraEntries } from '../lib/cameras';
 import { getSettings } from '../settings';
 import { TileSettings } from './TileSettings';
 import { useTranslation } from 'react-i18next';
@@ -197,6 +198,8 @@ export interface LayoutActions {
   updateNocMetric: (viewId: string, nodeId: string, metricId: string, patch: Partial<NocMetric>) => void;
   removeNocMetric: (viewId: string, nodeId: string, metricId: string) => void;
   setNocDockerWatch: (viewId: string, nodeId: string, entityIds: string[]) => void;
+  addCamera: (viewId: string, entityId: string) => void;
+  removeCamera: (viewId: string, entityId: string, fallbackIds?: string[]) => void;
 }
 
 interface Props {
@@ -235,17 +238,51 @@ export function DashboardView(props: Props) {
   const { view, entities, editing } = props;
   const compactSections = useCompactSections();
   const smartGroupingEnabled = useSmartGrouping();
+  const [cameraPicker, setCameraPicker] = useState(false);
 
   if (view.kind === 'cameras') {
+    const cams = cameraEntries(view.cameras, entities);
     return (
       <div className="view-rows">
+        {editing && (
+          <div className="glass-card scenes-card scenes-edit-card">
+            <h3 className="block-title">{t('pages_cameras')}</h3>
+            {!view.cameras?.length && <p className="edit-empty">{t('cam_auto_hint')}</p>}
+            <div className="scenes-edit-row">
+              {cams.map((cam) => (
+                <div key={cam.entity_id} className="scene-edit-pill">
+                  <span className="scene-label">{cam.name}</span>
+                  <button
+                    className="edit-icon-btn danger"
+                    title={t('cam_remove')}
+                    onClick={() => props.layout.removeCamera(view.id, cam.entity_id, cams.map((c) => c.entity_id))}
+                  >
+                    <span className="mdi mdi-close" />
+                  </button>
+                </div>
+              ))}
+              <button className="add-tile-btn scene-add-btn" onClick={() => setCameraPicker(true)}>
+                <span className="mdi mdi-plus" /> {t('cam_add')}
+              </button>
+            </div>
+          </div>
+        )}
         <section className="view-row">
-          {editing ? (
-            <div className="edit-empty">{t('dash_camera_not_editable')}</div>
-          ) : (
-            <CameraGrid entities={entities} />
-          )}
+          <CameraGrid entities={entities} cameras={view.cameras} />
         </section>
+        {editing && cameraPicker && (
+          <EntityPicker
+            entities={entities}
+            existing={new Set((view.cameras ?? []).map((c) => c.entity_id))}
+            domainFilter={['camera']}
+            title={t('cam_add')}
+            onClose={() => setCameraPicker(false)}
+            onPick={(entityId) => {
+              props.layout.addCamera(view.id, entityId);
+              setCameraPicker(false);
+            }}
+          />
+        )}
       </div>
     );
   }

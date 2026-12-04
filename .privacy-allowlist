@@ -1,0 +1,21 @@
+# Documented generic examples the privacy check may see in docs, tests, and
+# Home Assistant defaults. One entry per line. Blank lines and lines starting
+# with # are ignored.
+#
+# Supported forms:
+#   exact IPv4          192.168.1.10
+#   IPv4 CIDR           172.30.32.0/23
+#   IPv6 literal        fd00::1234
+#   hostname            homeassistant.local
+#   path:<glob>         path:docs/example.md   (exempt a whole tracked file)
+#
+# The private denylist is NOT stored here. Point GLANCE_PRIVACY_DENYLIST at a
+# file kept outside the repository.
+
+192.168.1.10
+192.168.1.50
+10.0.0.10
+# Home Assistant Supervisor network (172.30.32.0 through 172.30.33.255)
+172.30.32.0/23
+fd00::1234
+homeassistant.local

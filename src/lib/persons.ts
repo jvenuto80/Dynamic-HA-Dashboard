@@ -1,8 +1,8 @@
 import type { HassEntities } from 'home-assistant-js-websocket';
-import { persons as configPersons } from '../config';
+import { getSettings } from '../settings';
 import type { PersonConfig } from '../types';
 
-/** Title-case a person entity id fragment, e.g. `john_doe` -> `John Doe`. */
+/** Title-case a person entity id fragment, e.g. `alex_kim` -> `Alex Kim`. */
 function prettyId(id: string): string {
   return id
     .split('.')[1]
@@ -16,24 +16,26 @@ function prettyId(id: string): string {
  *
  * Every `person.*` entity in Home Assistant is discovered automatically and
  * labelled with its friendly name, so a fresh install shows the right people
- * with zero code. Any entry listed in `config.persons` still wins for a custom
- * display name (and ordering), so existing hand-tuned setups are preserved.
+ * with zero code. Entries in the synced `people` setting still win for a
+ * custom display name and for ordering: listed people come first (in that
+ * order, when the entity exists), then any remaining `person.*` entities
+ * sorted by entity id.
  */
 export function resolvePersons(entities: HassEntities): PersonConfig[] {
-  const overrides = new Map(configPersons.map((p) => [p.entity_id, p.name]));
+  const listed = getSettings().people ?? [];
+  const listedIds = new Set(listed.map((p) => p.entity_id));
+  const names = new Map(listed.map((p) => [p.entity_id, p.name]));
   const discovered = Object.keys(entities).filter((id) => id.startsWith('person.'));
 
-  // Config-listed people first (in their declared order, if they exist), then
-  // any remaining auto-discovered people alphabetically.
   const orderedIds = [
-    ...configPersons.filter((p) => entities[p.entity_id]).map((p) => p.entity_id),
-    ...discovered.filter((id) => !overrides.has(id)).sort(),
+    ...listed.filter((p) => entities[p.entity_id]).map((p) => p.entity_id),
+    ...discovered.filter((id) => !listedIds.has(id)).sort(),
   ];
 
   return orderedIds.map((id) => ({
     entity_id: id,
     name:
-      overrides.get(id) ||
+      names.get(id) ||
       (entities[id]?.attributes?.friendly_name as string | undefined) ||
       prettyId(id),
   }));
