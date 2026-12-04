@@ -3,20 +3,31 @@
 //
 // Each clip runs in its own Playwright browser context with recordVideo on, so
 // it yields one .webm; ffmpeg then transcodes to an H.264 .mp4 (faststart) and
-// pulls a poster frame. Drives the running dev server (default :3000).
+// pulls a poster frame. Runs against the built-in demo home (scripts/demo/).
 //
 //   node scripts/record-clips.mjs
 //
-// Requires: a running dev server and ffmpeg on PATH.
+// Requires: ffmpeg on PATH (the demo server is started automatically).
 import { chromium } from 'playwright';
 import { mkdir, rm, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+import { captureTarget, prepareContext } from './demo/mock-ha.mjs';
+
+// Captures use the built-in generic demo home (scripts/demo/) by default, so no
+// real Home Assistant, household or network ever appears in committed media.
+// Capturing a live instance needs GLANCE_CAPTURE_LIVE=1 and BASE_URL, and those
+// images must never be committed.
+const TARGET = await captureTarget();
+const BASE = TARGET.url;
+process.on('exit', () => TARGET.stop());
 const VIEWPORT = { width: 1920, height: 1080 };
 const OUT = fileURLToPath(new URL('../media/', import.meta.url));
 const RAW = fileURLToPath(new URL('../media/.raw/', import.meta.url));
+
+// CLIPS=02,04 re-records only those clips (by number prefix).
+const ONLY = process.env.CLIPS ? process.env.CLIPS.split(',').map((c) => c.trim().padStart(2, '0')) : null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -38,8 +49,11 @@ async function closeFlyout(page) {
     const overlay = page.locator('.detail-overlay.open, .ts-overlay').first();
     if (!(await overlay.count())) return;
     const closeBtn = page.locator('.detail-panel.open .detail-close').first();
-    if (await closeBtn.count()) await closeBtn.click().catch(() => {});
-    await overlay.click({ position: { x: 4, y: 4 } }).catch(() => {});
+    if (await closeBtn.count()) await closeBtn.click({ timeout: 1500 }).catch(() => {});
+    await sleep(400);
+    // Once closed, the overlay detaches; clicking it would wait out the timeout.
+    if (!(await overlay.count())) return;
+    await overlay.click({ position: { x: 4, y: 4 }, timeout: 1500 }).catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
     await sleep(400);
   }
@@ -57,10 +71,12 @@ async function closeFlyout(page) {
  * the GIFs small without changing what's shown.
  */
 async function clip(browser, name, fn, { startPath = '/', tail } = {}) {
+  if (ONLY && !ONLY.includes(name.slice(0, 2))) return;
   const ctx = await browser.newContext({
     viewport: VIEWPORT,
     recordVideo: { dir: RAW, size: VIEWPORT },
   });
+  await prepareContext(ctx, TARGET);
   const page = await ctx.newPage();
   await page.goto(`${BASE}${startPath}`, { waitUntil: 'domcontentloaded' });
   await waitReady(page);
@@ -128,7 +144,14 @@ async function main() {
       if (await media.count()) {
         await media.scrollIntoViewIfNeeded().catch(() => {});
         await media.click();
+        const opened = await page
+          .waitForSelector('.detail-panel.open', { timeout: 2500 })
+          .then(() => true)
+          .catch(() => false);
+        // Fall back to the tile's details button if the body tap didn't open it.
+        if (!opened) await media.locator('.tile-more').dispatchEvent('click').catch(() => {});
         await page.waitForSelector('.detail-panel.open', { timeout: 6000 }).catch(() => {});
+        if (process.env.CLIP_DEBUG) console.log('panel open?', await page.locator('.detail-panel.open').count(), 'opened by body', opened);
         await sleep(2200);
         await closeFlyout(page);
         await sleep(800);
@@ -159,7 +182,7 @@ async function main() {
       for (let j = 0; j < total; j++) {
         const tile = named.nth(j);
         const label = (await tile.locator('.tile-name').first().textContent().catch(() => '')) || '';
-        if (!/hall\s*lamp|hallway/i.test(label)) continue;
+        if (!/hall\s*lamp|hallway|reading\s*lamp/i.test(label)) continue;
         await tile.scrollIntoViewIfNeeded().catch(() => {});
         const cls = (await tile.getAttribute('class')) || '';
         if (!/\bon\b|live-light/.test(cls)) {
@@ -168,7 +191,7 @@ async function main() {
         }
         const more = tile.locator('.tile-more');
         if (!(await more.count())) continue;
-        await more.click().catch(() => {});
+        await more.dispatchEvent('click').catch(() => {});
         const ok = await page
           .waitForSelector('.detail-panel.open .light-slider', { timeout: 3000 })
           .then(() => true)
@@ -346,13 +369,15 @@ async function main() {
   await browser.close();
 
   // Tidy: drop the raw webm scratch dir.
-  await rm(RAW, { recursive: true, force: true }).catch(() => {});
+  if (!process.env.KEEP_RAW) await rm(RAW, { recursive: true, force: true }).catch(() => {});
   const files = (await readdir(OUT)).filter((f) => f.endsWith('.mp4')).sort();
   console.log('done →', OUT);
+  TARGET.stop();
   console.log('clips:', files.join(', '));
 }
 
 main().catch((e) => {
+  TARGET.stop();
   console.error(e);
   process.exit(1);
 });
