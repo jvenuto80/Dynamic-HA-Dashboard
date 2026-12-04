@@ -180,7 +180,7 @@ denylist term is never printed.
 
 ## License
 
-Copyright (c) 2026 Jeff Venuto. All rights reserved. See [LICENSE](./LICENSE).
+Copyright (c) 2026 jvenuto80. All rights reserved. See [LICENSE](./LICENSE).
 
 You may use, modify, and share this project **for free, with attribution** to the
 Owner and a link back to this repository. You may **not sell it** or use it for
