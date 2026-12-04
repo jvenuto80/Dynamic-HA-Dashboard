@@ -1,0 +1,4 @@
+#!/bin/sh
+# Block a push when tracked files contain private addresses or denylist terms.
+cd "$(dirname "$0")/.." || exit 1
+exec node scripts/privacy-check.mjs

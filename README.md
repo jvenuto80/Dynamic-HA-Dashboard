@@ -95,6 +95,24 @@ npm run preview    # serve the production build
 
 Strict TypeScript is enforced (`noUnusedLocals`); **the build must be 0 errors.**
 
+## Personalising
+
+Nothing about a particular home is hard-coded. A new install starts from the
+generic starter in `addon/layouts.template.json` (`light.living_room`,
+`scene.good_morning`, and similar placeholders). After that, entity choices
+live in the add-on's layout and settings:
+
+- **Cameras** — a Cameras page lists every `camera.*` entity until you edit the
+  page and add or remove cameras. That saved list is the view's `cameras` array
+  in `layouts.json` (`{ "entity_id", "name?" }`).
+- **Scene pills** — each view's `scenes` array is the entity ids. Optional
+  `sceneStyles`, keyed by entity id, sets `name`, `icon`, and `color`. Without
+  a style the pill uses the entity's friendly name, `mdi-palette`, and `#6366f1`.
+- **People** — every `person.*` entity is discovered automatically. Set `people`
+  in settings (`settings.json`, synced through `/settings`) to an ordered list
+  of `{ "entity_id", "name?" }` when you want a custom order or display name.
+  A listed `name` wins over the friendly name.
+
 Set your connection in the in-app **Settings** modal (HA URL + long-lived token),
 or copy `.env.example` → `.env`. Full first-run walkthrough → **[Configuration](https://github.com/jvenuto80/Dynamic-HA-Dashboard/wiki/Configuration)**.
 
@@ -142,6 +160,23 @@ With thanks to community contributors:
   ([#50](https://github.com/jvenuto80/Dynamic-HA-Dashboard/pull/50)).
 
 ---
+
+## Contributing
+
+Install the privacy hook once, and point it at a denylist that stays **outside**
+this repository (names, hostnames, and anything else that must not be published):
+
+```bash
+npm run hooks:install
+export GLANCE_PRIVACY_DENYLIST=/path/outside/the/repo/privacy-denylist.txt
+```
+
+`npm run privacy:check` (also run by `npm run lint`) scans tracked files for
+private addresses. Documented examples such as `192.168.1.10`, `10.0.0.10`, and
+`homeassistant.local` are listed in `.privacy-allowlist`. When
+`GLANCE_PRIVACY_DENYLIST` or `GLANCE_PRIVACY_DENYLIST_CONTENT` is unset, that
+half of the check is skipped and only the generic address rules run. A matched
+denylist term is never printed.
 
 ## License
 

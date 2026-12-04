@@ -53,13 +53,13 @@ export function getWeatherColor(state: string): string {
  * The weather entity id to show, requiring no configuration.
  *
  * Resolution order: the user's saved `weatherEntity` setting (if it still
- * exists) → the legacy `weather.example_3370` (if present) → the first
- * `weather.*` entity found. Returns `undefined` when the instance has no
- * weather entity at all.
+ * exists) → `weather.forecast_home` (Home Assistant's default Met.no id, when
+ * present) → the first `weather.*` entity found. Returns `undefined` when the
+ * instance has no weather entity at all.
  */
 export function resolveWeatherId(entities: HassEntities): string | undefined {
   const saved = getSettings().weatherEntity;
   if (saved && entities[saved]) return saved;
-  if (entities['weather.example_3370']) return 'weather.example_3370';
+  if (entities['weather.forecast_home']) return 'weather.forecast_home';
   return weatherEntities(entities)[0]?.entity_id;
 }

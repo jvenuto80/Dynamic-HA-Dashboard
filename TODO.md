@@ -36,7 +36,7 @@ Decision: leaving as `localStorage` for now since it works on a single device.
 ## Features
 
 - [x] ~~**Music Assistant "play media" tile**~~ — a control like the one on
-  `home.example.com/lovelace/4`: pick a speaker/target media_player, then
+  a Lovelace media card: pick a speaker/target media_player, then
   search & pick something to play via Music Assistant. **Done (0.9.8.0):**
   `MusicAssistantSearch` flyout searches the MA library and taps-to-play on any
   MA player (filtered via the entity registry); see also the auto "Now Playing"
@@ -118,7 +118,7 @@ Decision: leaving as `localStorage` for now since it works on a single device.
 ### Living, ambient feel
 
 - [x] ~~Time-of-day ambiance — warm gradient at night, cool in morning (drive from
-  `sensor.example_2842`).~~
+  `sensor.example_color_temp`).~~
 - [x] ~~Weather-reactive backdrop — subtle particle layer tied to weather entity.~~
   Added lightning flashes during thunderstorms (`?precip=storm` / `?storm=1`
   preview) and an "Ambient effects" on/off toggle in Settings → Appearance.

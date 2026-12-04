@@ -54,48 +54,47 @@ describe('groupMediaPlayers / dedupeMediaPlayers', () => {
 
   it('honours manual merges of devices the name heuristic missed', () => {
     const players = [
-      mp('media_player.shield', 'on', { friendly_name: 'Office Shield' }),
+      mp('media_player.office', 'on', { friendly_name: 'Office Player' }),
       mp('media_player.beam', 'on', { friendly_name: 'Soundbar' }),
     ];
     expect(groupMediaPlayers(players)).toHaveLength(2);
-    const merged = groupMediaPlayers(players, [['media_player.shield', 'media_player.beam']]);
+    const merged = groupMediaPlayers(players, [['media_player.office', 'media_player.beam']]);
     expect(merged).toHaveLength(1);
   });
 });
 
 describe('collapseSpeakerGroups', () => {
-  it('collapses a Music Assistant sync group to just the group card (real-world Kitchen case)', () => {
-    // Models the live HA data: a MA "Kitchen Group" (mass_player_type group)
-    // synced with "Kitchen Speaker" (shared active_queue) plus a silent passive
-    // "Kitchen Speaker 2" endpoint, alongside an independent Living Room TV.
-    const livingRoom = mp('media_player.example_2244', 'playing', {
-      friendly_name: 'Living Room TV Cast',
-      media_title: 'Stranded Deep',
+  it('collapses a Music Assistant sync group to just the group card', () => {
+    // A group player shares active_queue with a speaker, plus a silent second
+    // endpoint, alongside an independent living-room player.
+    const livingRoom = mp('media_player.living_room', 'playing', {
+      friendly_name: 'Living Room TV',
+      media_title: 'Example Show',
     });
-    const kitchenSpeaker = mp('media_player.example_1602', 'playing', {
+    const kitchenSpeaker = mp('media_player.kitchen_speaker', 'playing', {
       friendly_name: 'Kitchen Speaker',
-      media_title: 'progressive_di',
+      media_title: 'Example Track',
       app_id: 'music_assistant',
       mass_player_type: 'player',
-      active_queue: 'syncgroup_h8ruj46e',
-      group_members: ['media_player.example_1602', 'media_player.satellite1'],
+      active_queue: 'syncgroup_example',
+      group_members: ['media_player.kitchen_speaker', 'media_player.kitchen_speaker_2'],
     });
-    const kitchenSpeaker2 = mp('media_player.example_347', 'playing', {
-      friendly_name: 'Kitchen Speaker 2 Media Player',
+    const kitchenSpeaker2 = mp('media_player.kitchen_speaker_2', 'playing', {
+      friendly_name: 'Kitchen Speaker 2',
     });
-    const kitchenGroup = mp('media_player.example_3013', 'playing', {
+    const kitchenGroup = mp('media_player.example_group', 'playing', {
       friendly_name: 'Kitchen Group',
-      media_title: 'progressive_di',
+      media_title: 'Example Track',
       app_id: 'music_assistant',
       mass_player_type: 'group',
-      active_queue: 'syncgroup_h8ruj46e',
+      active_queue: 'syncgroup_example',
     });
     const shown = [livingRoom, kitchenSpeaker, kitchenSpeaker2, kitchenGroup];
     const devices = shown.map((e) => [e]);
 
     const visible = collapseSpeakerGroups(shown, devices);
     const ids = visible.map((e) => e.entity_id);
-    expect(ids).toEqual(['media_player.example_2244', 'media_player.example_3013']);
+    expect(ids).toEqual(['media_player.living_room', 'media_player.example_group']);
   });
 
   it('collapses a standard Cast/Sonos group_members group to its leader', () => {
@@ -135,10 +134,10 @@ describe('collapseSpeakerGroups', () => {
 describe('artworkPickerExclusions (artwork-source regression guard)', () => {
   it('does NOT exclude the device\'s own member entities', () => {
     // The companion that carries the picture is almost always a sibling on the
-    // same physical device (e.g. media_player.example_3649 for media_player.example_3325).
+    // same physical device (e.g. media_player.bedroom_tv for media_player.bedroom_tv_cast).
     // Excluding members would make the correct source unpickable — the bug this
     // guards against. The artwork picker must offer every media_player.
-    const deviceMembers = ['media_player.example_3649', 'media_player.example_3325', 'media_player.example_3125'];
+    const deviceMembers = ['media_player.bedroom_tv', 'media_player.bedroom_tv_cast', 'media_player.bedroom_tv_remote'];
     const excluded = artworkPickerExclusions(deviceMembers);
     expect(excluded.size).toBe(0);
     for (const id of deviceMembers) {

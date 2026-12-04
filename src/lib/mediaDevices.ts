@@ -217,8 +217,8 @@ export function mediaConfigFor(
  * Entity ids to EXCLUDE from the artwork-source picker for a given device.
  *
  * The artwork source is almost always a *sibling* player on the same physical
- * device (e.g. `media_player.example_3649` carries the picture for the playing
- * `media_player.example_3325`), so — unlike the add-tile picker — we must NOT
+ * device (e.g. `media_player.bedroom_tv` carries the picture for the playing
+ * `media_player.bedroom_tv_cast`), so — unlike the add-tile picker — we must NOT
  * exclude the device's own member entities, or the right source becomes
  * unpickable. Returns an empty set. Kept as a named helper so this intent is
  * pinned by a regression test and can't silently revert to excluding siblings.

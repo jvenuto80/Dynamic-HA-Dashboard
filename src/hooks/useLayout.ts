@@ -258,6 +258,34 @@ export function useLayout() {
     [mutateView],
   );
 
+  // ── Cameras (explicit list on a kind: 'cameras' view; empty = auto-discover) ──
+  const addCamera = useCallback(
+    (viewId: string, entityId: string) => {
+      mutateView(viewId, (v) => {
+        const current = v.cameras ?? [];
+        if (current.some((c) => c.entity_id === entityId)) return;
+        // No explicit list yet: the saved list is exactly what the user picked,
+        // not a snapshot of every auto-discovered camera plus the new one.
+        v.cameras = current.length === 0 ? [{ entity_id: entityId }] : [...current, { entity_id: entityId }];
+      });
+    },
+    [mutateView],
+  );
+
+  const removeCamera = useCallback(
+    (viewId: string, entityId: string, fallbackIds: string[] = []) => {
+      mutateView(viewId, (v) => {
+        const base = v.cameras && v.cameras.length > 0
+          ? v.cameras
+          : fallbackIds.map((id) => ({ entity_id: id }));
+        const next = base.filter((c) => c.entity_id !== entityId);
+        if (next.length) v.cameras = next;
+        else delete v.cameras;
+      });
+    },
+    [mutateView],
+  );
+
   // ── Glance summary buttons ──
   const setGlance = useCallback(
     (viewId: string, glance: GlanceButtonConfig[]) => {
@@ -712,6 +740,8 @@ export function useLayout() {
     addScene,
     removeScene,
     moveScene,
+    addCamera,
+    removeCamera,
     setGlance,
     glanceExcludes,
     setGlanceExclude,
