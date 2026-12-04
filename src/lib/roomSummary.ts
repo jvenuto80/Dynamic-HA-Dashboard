@@ -217,7 +217,7 @@ export function countLightsOn(entities: HassEntity[]): number {
 
 /**
  * Fold sub-entities under a main entity of the same device and domain when the
- * sub-entity's name extends the main one ("Hexa Segment 001" under "Hexa").
+ * sub-entity's name extends the main one ("Panel Segment 001" under "Panel").
  * Returns main entities in input order, each with its folded children.
  */
 export function collapseSubEntities(

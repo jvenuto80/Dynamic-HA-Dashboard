@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cameras } from '../config';
+import { cameraEntries, type CameraEntry } from '../lib/cameras';
 import { cameraProxyUrl, useCameraFeed } from '../hooks/useCameraFeed';
 import { useSignedUrlsFresh } from '../hooks/useHomeAssistant';
 import type { HassEntities } from 'home-assistant-js-websocket';
 
 interface Props {
   entities: HassEntities;
+  /** Explicit list from the view. Missing or empty discovers every camera.*. */
+  cameras?: CameraEntry[];
 }
 
 /** Choose a column count so a handful of cameras grow to fill the space,
@@ -42,10 +44,11 @@ function CameraThumb({ url, name }: { url: string | undefined; name: string }) {
   return <img src={src} alt={name} loading="lazy" onError={() => setFailedSrc(src)} />;
 }
 
-export function CameraGrid({ entities }: Props) {
+export function CameraGrid({ entities, cameras }: Props) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
   const signedFresh = useSignedUrlsFresh();
+  const list = cameraEntries(cameras, entities);
 
   // Close popup on Escape.
   useEffect(() => {
@@ -57,8 +60,8 @@ export function CameraGrid({ entities }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [selected]);
 
-  const cols = columnsFor(cameras.length);
-  const selectedCam = cameras.find((c) => c.entity_id === selected) || null;
+  const cols = columnsFor(list.length);
+  const selectedCam = list.find((c) => c.entity_id === selected) || null;
   const selectedEntity = selectedCam ? entities[selectedCam.entity_id] : null;
   const selectedAvailable = !!selectedEntity && selectedEntity.state !== 'unavailable';
 
@@ -77,7 +80,7 @@ export function CameraGrid({ entities }: Props) {
         className="camera-grid"
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       >
-        {cameras.map((cam) => {
+        {list.map((cam) => {
           const entity = entities[cam.entity_id];
           const isAvailable = entity && entity.state !== 'unavailable';
           // Grid thumbnails use the un-busted signed URL: they refresh whenever

@@ -1,4 +1,3 @@
-import { scenes as allScenes } from '../config';
 import { playSceneWash } from '../lib/sceneWash';
 import type { HassEntities } from 'home-assistant-js-websocket';
 import type { SceneConfig } from '../types';
@@ -6,12 +5,12 @@ import type { SceneConfig } from '../types';
 interface Props {
   entities: HassEntities;
   onToggle: (entityId: string) => void;
-  /** Optional explicit list of scenes to show. Defaults to the full catalog. */
+  /** Scenes to show. Defaults to none — each view supplies its own list. */
   scenes?: SceneConfig[];
 }
 
 export function ScenePills({ entities, onToggle, scenes }: Props) {
-  const list = scenes ?? allScenes;
+  const list = scenes ?? [];
 
   /** Activate the scene and play the color wash from the tapped pill (issue #17). */
   const activate = (scene: SceneConfig, e: React.MouseEvent<HTMLDivElement>) => {

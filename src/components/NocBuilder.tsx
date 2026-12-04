@@ -1033,7 +1033,7 @@ export function NocBuilder({ view, entities, layout, getHistory }: Props) {
                   <input
                     className="noc-build-api-url"
                     value={a.url}
-                    placeholder="https://speedtest.tower.lan/api/v1/results/latest"
+                    placeholder="https://speedtest.example.com/api/v1/results/latest"
                     spellCheck={false}
                     onChange={(e) => updateApiStat(panel.id, a.id, { url: e.target.value })}
                   />

@@ -14,8 +14,8 @@ import {
 import type { RoomSummary } from '../types';
 
 const summary: RoomSummary = {
-  areaId: 'gostinaia',
-  areaName: 'Гостиная',
+  areaId: 'living_room',
+  areaName: 'Living Room',
   temperature: { value: 25.89, unit: '°C' },
   humidity: { value: 43.17, unit: '%' },
   lightsOn: 2,
@@ -25,21 +25,21 @@ const summary: RoomSummary = {
 
 describe('roomTile ids', () => {
   it('round-trips area ids', () => {
-    expect(roomTileId('gostinaia')).toBe('glance.room.gostinaia');
-    expect(isRoomTile('glance.room.gostinaia')).toBe(true);
+    expect(roomTileId('living_room')).toBe('glance.room.living_room');
+    expect(isRoomTile('glance.room.living_room')).toBe(true);
     expect(isRoomTile('glance.room')).toBe(false);
     expect(isRoomTile('glance.calendar')).toBe(false);
-    expect(areaIdFromRoomTile('glance.room.gostinaia')).toBe('gostinaia');
+    expect(areaIdFromRoomTile('glance.room.living_room')).toBe('living_room');
   });
 
   it('makeRoomTile sets defaults', () => {
-    const re = makeRoomTile('gostinaia');
+    const re = makeRoomTile('living_room');
     expect(re.name).toBeUndefined();
-    expect(re.entity_id).toBe('glance.room.gostinaia');
-    expect(re.areaId).toBe('gostinaia');
+    expect(re.entity_id).toBe('glance.room.living_room');
+    expect(re.areaId).toBe('living_room');
     expect(re.size).toBe('2x1');
     expect(re.type).toBe('room');
-    expect(roomAreaId(re)).toBe('gostinaia');
+    expect(roomAreaId(re)).toBe('living_room');
   });
 });
 

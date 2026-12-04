@@ -1,0 +1,23 @@
+name: Privacy check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Scan tracked files
+        env:
+          GLANCE_PRIVACY_DENYLIST_CONTENT: ${{ secrets.GLANCE_PRIVACY_DENYLIST }}
+        run: node scripts/privacy-check.mjs

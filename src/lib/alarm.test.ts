@@ -14,7 +14,7 @@ const panel = (state: string, attributes: Record<string, unknown> = {}): HassEnt
   ({ entity_id: 'alarm_control_panel.home', state, attributes } as unknown as HassEntity);
 
 describe('alarm panel helpers', () => {
-  it('maps supported_features to arming modes (Alarmo = 15, UNVR = 2)', () => {
+  it('maps supported_features to arming modes (full bitmask = 15, away-only = 2)', () => {
     expect(supportedAlarmModes(panel('disarmed', { supported_features: 15 })).map((m) => m.mode)).toEqual([
       'arm_home',
       'arm_away',

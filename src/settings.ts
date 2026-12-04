@@ -25,6 +25,8 @@ export interface AppSettings {
   sceneWash: import('./lib/sceneWash').SceneWashStyle; // full-screen color wash on scene activation (issue #17)
   pullToRefresh: boolean; // touch drag-down from the top reloads the app via an elastic indicator (issue #21)
   assistButton: boolean; // floating mic button that opens the HA Assist flyout (issue #19)
+  /** Ordered people shown first in the header and glance strip. Empty = discover every person.*. */
+  people?: { entity_id: string; name?: string }[];
 }
 
 const STORAGE_KEY = 'ha-dashboard-settings';
@@ -74,6 +76,7 @@ const DEFAULTS: AppSettings = {
   sceneWash: 'burst',
   pullToRefresh: true,
   assistButton: true,
+  people: [],
 };
 
 let cache: AppSettings | null = null;
@@ -326,7 +329,7 @@ const SYNCED_KEYS: (keyof ExportableSettings)[] = [
 
 const SETTINGS_ENDPOINT = `${import.meta.env.BASE_URL}settings`.replace(/\/\/+/g, '/');
 
-const SYNCED_EXTRA: (keyof AppSettings)[] = ['nowPlayingTakeover', 'calendarChip', 'calendarEntities', 'statusDots', 'smartGrouping', 'sceneWash', 'pullToRefresh', 'assistButton'];
+const SYNCED_EXTRA: (keyof AppSettings)[] = ['nowPlayingTakeover', 'calendarChip', 'calendarEntities', 'statusDots', 'smartGrouping', 'sceneWash', 'pullToRefresh', 'assistButton', 'people'];
 
 function syncedSubset(s: AppSettings): Record<string, unknown> {
   const out: Record<string, unknown> = {};
