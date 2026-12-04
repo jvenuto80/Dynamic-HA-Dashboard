@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## 2.3.0
 
+- **Settings sync keeps keys it doesn't know.** Saving settings now merges with
+  what is already stored on the server instead of replacing it, so a device
+  never drops shared values such as `people`, and an unset value never wipes a
+  shared one.
+- **Demo mode for screenshots and clips.** README screenshots and motion clips
+  are captured from built-in generic demo data instead of a real home.
+- **Generic floor plan sample** in `public/floorplan-3d.html`.
+- **Authorship** uses the GitHub handle and noreply address.
 - **Privacy: no personal home in the published code.** The starter dashboard is
   the generic `layouts.template.json`. Camera pages read an optional `cameras`
   list on the view (or auto-discover every `camera.*`). Scene pills take
