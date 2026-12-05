@@ -25,6 +25,7 @@ import { NocView } from './NocView';
 import { MusicAssistantSearch, type SearchMusic, type PlayMusic, type GetMaPlayers } from './MusicAssistantSearch';
 import { effectiveSize, sizeToSpan } from '../lib/tileSize';
 import { viewRows } from '../lib/layout';
+import { hasTileAreaContent, isRenderableTile } from '../lib/nocTiles';
 import { isSpecialTile, SPECIAL_TILES } from '../lib/musicAssistant';
 import { isRoomTile, makeRoomTile, roomAreaId, roomSummaryOpts, ROOM_TILE_PICKER_ID } from '../lib/roomTile';
 import { isActiveState, entityIcon } from '../lib/entityInfo';
@@ -238,8 +239,6 @@ interface Props {
 export function DashboardView(props: Props) {
   const { t } = useTranslation();
   const { view, entities, editing } = props;
-  const compactSections = useCompactSections();
-  const smartGroupingEnabled = useSmartGrouping();
   const [cameraPicker, setCameraPicker] = useState(false);
 
   if (view.kind === 'cameras') {
@@ -297,16 +296,22 @@ export function DashboardView(props: Props) {
   // config (created via the board-type toggle). Classic sensor grids (no
   // `noc`) keep their existing graph rendering below.
   if (view.kind === 'sensors' && view.noc) {
+    if (editing) return <NocPageEditor key={view.id} {...props} />;
+    // Regular tiles saved on a NOC page render below the monitor panels. The
+    // Fragment adds no DOM, so a NOC page without tiles renders exactly as before.
     return (
-      <NocView
-        view={view}
-        entities={entities}
-        editing={editing}
-        layout={props.layout}
-        getHistory={props.getHistory}
-        onOpenDetail={props.onOpenDetail}
-        callHA={props.callHA}
-      />
+      <>
+        <NocView
+          view={view}
+          entities={entities}
+          editing={false}
+          layout={props.layout}
+          getHistory={props.getHistory}
+          onOpenDetail={props.onOpenDetail}
+          callHA={props.callHA}
+        />
+        {hasTileAreaContent(view, entities) && <TileRows {...props} className="noc-tile-area" />}
+      </>
     );
   }
 
@@ -314,17 +319,9 @@ export function DashboardView(props: Props) {
     return <EditableView {...props} />;
   }
 
-  const rows = viewRows(view);
-  // Running index across all tiles so each gets a slightly later entrance,
-  // producing a gentle cascade when the view mounts/switches.
-  let tileIndex = 0;
-
   // A page with no tiles (e.g. a freshly created one) gets a friendly call to
   // action instead of an empty void. Special (non-entity) tiles count too.
-  const hasTiles = rows.some((r) =>
-    r.columns.some((c) => c.entities.some((e) => entities[e.entity_id] || isSpecialTile(e.entity_id))),
-  );
-  if (!hasTiles) {
+  if (!hasTileAreaContent(view, entities)) {
     return (
       <div className="view-rows">
         <div className="page-empty">
@@ -341,6 +338,20 @@ export function DashboardView(props: Props) {
     );
   }
 
+  return <TileRows {...props} />;
+}
+
+/** Read-only rows → columns → tiles grid. Shared by ordinary pages and the
+ *  tile area below a network-monitor (NOC) page's panels. */
+function TileRows({ className, ...props }: Props & { className?: string }) {
+  const { view, entities } = props;
+  const compactSections = useCompactSections();
+  const smartGroupingEnabled = useSmartGrouping();
+  const rows = viewRows(view);
+  // Running index across all tiles so each gets a slightly later entrance,
+  // producing a gentle cascade when the view mounts/switches.
+  let tileIndex = 0;
+
   // Compact sections: let short sections nestle side-by-side in a masonry so
   // they fill horizontal space instead of stacking full-width with big vertical
   // gaps (less scrolling on tablets). Headings + separation stay intact. Sensor
@@ -349,9 +360,10 @@ export function DashboardView(props: Props) {
   // Smart grouping only applies to ordinary tile sections, not media/camera/
   // sensor boards (those have their own layout).
   const smartGrouping = smartGroupingEnabled && (view.kind === undefined || view.kind === 'tiles');
+  const classes = ['view-rows', compact ? 'compact' : '', className ?? ''].filter(Boolean).join(' ');
 
   return (
-    <div className={`view-rows ${compact ? 'compact' : ''}`} key={view.id}>
+    <div className={classes} key={view.id}>
       {rows.map((row, ri) => (
         <section className="view-row" key={ri}>
           {row.title && <h2 className="row-title">{row.title}</h2>}
@@ -367,7 +379,7 @@ export function DashboardView(props: Props) {
                 >
                   <div className="tile-grid">
                     {col.entities
-                      .filter((e) => entities[e.entity_id] || isSpecialTile(e.entity_id))
+                      .filter((e) => isRenderableTile(e.entity_id, entities))
                       .map((re) => (
                         <Tile key={re.entity_id} re={re} enterIndex={tileIndex++} {...props} />
                       ))}
@@ -378,6 +390,53 @@ export function DashboardView(props: Props) {
           </div>
         </section>
       ))}
+    </div>
+  );
+}
+
+/** Edit mode for a network-monitor page: a Monitor/Tiles segmented control
+ *  switches between the NOC builder and the regular tile editor for this
+ *  page's rows. The choice is local UI state (never persisted). */
+function NocPageEditor(props: Props) {
+  const { t } = useTranslation();
+  const { view, entities } = props;
+  const [mode, setMode] = useState<'monitor' | 'tiles'>('monitor');
+  const modes = [
+    ['monitor', 'mdi-server-network', t('noc_edit_monitor')],
+    ['tiles', 'mdi-view-grid-plus', t('noc_edit_tiles')],
+  ] as const;
+  return (
+    <div className="noc-edit-shell">
+      <div className="noc-edit-mode" role="tablist" aria-label={t('noc_edit_mode_label')}>
+        {modes.map(([id, icon, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={mode === id}
+            className={`noc-edit-mode-btn ${mode === id ? 'on' : ''}`}
+            onClick={() => setMode(id)}
+          >
+            <span className={`mdi ${icon}`} /> {label}
+          </button>
+        ))}
+      </div>
+      {mode === 'monitor' ? (
+        <NocView
+          view={view}
+          entities={entities}
+          editing
+          layout={props.layout}
+          getHistory={props.getHistory}
+          onOpenDetail={props.onOpenDetail}
+          callHA={props.callHA}
+        />
+      ) : (
+        <>
+          <p className="edit-empty noc-edit-tiles-hint">{t('noc_edit_tiles_hint')}</p>
+          <EditableView {...props} />
+        </>
+      )}
     </div>
   );
 }

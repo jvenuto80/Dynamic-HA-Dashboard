@@ -1,6 +1,7 @@
 import type { Plugin, ViteDevServer } from 'vite';
-import { request as httpRequest, type IncomingMessage } from 'node:http';
+import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { createHash } from 'node:crypto';
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { lookup } from 'node:dns/promises';
@@ -160,7 +161,7 @@ async function readSettingsObject(file: string): Promise<JsonObject> {
 }
 
 /** Write via a temp file in the same directory, then rename into place, so a
- *  crash mid-write never leaves a truncated settings file behind. */
+ *  crash mid-write never leaves a truncated settings/layout file behind. */
 async function writeFileAtomic(file: string, data: string): Promise<void> {
   const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`);
   try {
@@ -191,12 +192,96 @@ function withSettingsLock<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+// ── Layout revisions (optimistic concurrency) ──
+// Clients load /layout once and every edit POSTs the whole layout, so a tab or
+// wall tablet that loaded before another client changed the layout used to
+// silently overwrite the newer file on its next edit. The revision is a strong
+// ETag derived from the file contents (no separate storage); writers send it
+// back in If-Match and a stale one gets 409 instead of clobbering the file.
+
+/** sha256 hex of the layout file contents. A missing and an empty file share
+ *  one fixed revision (the hash of zero bytes). */
+export function layoutRevision(contents: string | null | undefined): string {
+  return createHash('sha256').update(contents ?? '', 'utf8').digest('hex');
+}
+
+async function readLayoutContents(file: string): Promise<string> {
+  try {
+    return await readFile(file, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+/** RFC 9110 If-Match check: `*` or any listed (strong) entity tag matching the
+ *  current revision passes. Weak tags (W/"…") never match a strong ETag. */
+function ifMatchSatisfied(header: string, current: string): boolean {
+  return header
+    .split(',')
+    .map((tag) => tag.trim())
+    .some((tag) => tag === '*' || tag === `"${current}"` || tag === current);
+}
+
+// Serialize layout read-check-write cycles so two writers holding the same
+// revision can't both pass the If-Match check (exactly one wins).
+let layoutQueue: Promise<unknown> = Promise.resolve();
+function withLayoutLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = layoutQueue.then(task, task);
+  layoutQueue = run.catch(() => {});
+  return run;
+}
+
+type LayoutWriteResult = { ok: true; revision: string } | { ok: false; revision: string };
+
+/** Replace the layout file (atomically) unless If-Match names a stale revision. */
+function writeLayout(file: string, data: string, ifMatch: string): Promise<LayoutWriteResult> {
+  return withLayoutLock(async () => {
+    const current = layoutRevision(await readLayoutContents(file));
+    if (ifMatch && !ifMatchSatisfied(ifMatch, current)) return { ok: false, revision: current };
+    await writeFileAtomic(file, data);
+    return { ok: true, revision: layoutRevision(data) };
+  });
+}
+
+/** Run a revision-checked layout write and send the 200/409/500 response. */
+async function sendLayoutWrite(req: IncomingMessage, res: ServerResponse, file: string, data: string): Promise<void> {
+  const ifMatch = headerValue(req, 'if-match');
+  if (!ifMatch) {
+    // Backward compatible, but unversioned writes can overwrite newer changes.
+    console.info(`[layout] unversioned ${req.method} /layout (no If-Match)`);
+  }
+  res.setHeader('Content-Type', 'application/json');
+  try {
+    const result = await writeLayout(file, data, ifMatch);
+    res.setHeader('ETag', `"${result.revision}"`);
+    if (!result.ok) {
+      res.statusCode = 409;
+      res.end(JSON.stringify({ error: 'layout changed', revision: result.revision }));
+      return;
+    }
+    res.end(JSON.stringify({ ok: true, revision: result.revision }));
+  } catch {
+    res.statusCode = 500;
+    res.end(JSON.stringify({ error: 'failed to save layout' }));
+  }
+}
+
 /**
  * Tiny dev/preview middleware that lets the dashboard read and write its
  * custom layout to a JSON file in the project root (shared across devices).
  *   GET  /layout  -> 200 { ...layout } | 204 (no saved layout yet)
- *   POST /layout  -> 200 { ok: true }  (body is the layout JSON)
- *   DELETE /layout -> 200 { ok: true } (reset to defaults)
+ *                    Always carries `ETag: "<revision>"` (sha256 hex of the
+ *                    file contents; missing/empty file = hash of zero bytes).
+ *   POST|PUT /layout -> 200 { ok: true, revision } (body is the layout JSON)
+ *                    | 400 (invalid JSON)
+ *                    | 409 { error: 'layout changed', revision } (stale If-Match)
+ *   DELETE /layout -> 200 { ok: true, revision } (reset to defaults) | 409
+ *   Writes are optimistic-concurrency checked: send `If-Match: "<revision>"`
+ *   from the last GET/save; on mismatch the file is NOT modified and the
+ *   response carries the current revision (re-GET, reapply, retry). If-Match
+ *   is optional for backward compatibility: writes without it are accepted
+ *   (and logged as unversioned). Successful writes return the new ETag. The
+ *   layout file is replaced atomically (temp file + rename) under a lock.
  *
  * It also exposes an opt-in shared connection so new devices can auto-connect.
  * This route stores/returns the HA token, so it is gated behind an ingress-
@@ -352,6 +437,24 @@ export function layoutApi(): Plugin {
         }
       }
 
+      if (req.method === 'GET' && url === ROUTE) {
+        let data: string | null = null;
+        try {
+          data = await readFile(file, 'utf8');
+        } catch {
+          data = null;
+        }
+        res.setHeader('ETag', `"${layoutRevision(data)}"`);
+        if (data === null) {
+          res.statusCode = 204;
+          res.end();
+          return;
+        }
+        res.setHeader('Content-Type', 'application/json');
+        res.end(data);
+        return;
+      }
+
       if (req.method === 'GET') {
         try {
           const data = await readFile(file, 'utf8');
@@ -409,6 +512,18 @@ export function layoutApi(): Plugin {
             }
             return;
           }
+          if (url === ROUTE) {
+            let data: string;
+            try {
+              data = JSON.stringify(JSON.parse(body), null, 2); // validate it's JSON
+            } catch {
+              res.statusCode = 400;
+              res.end(JSON.stringify({ error: 'invalid JSON' }));
+              return;
+            }
+            await sendLayoutWrite(req, res, file, data);
+            return;
+          }
           try {
             const parsed = JSON.parse(body); // validate it's JSON
             await writeFile(file, JSON.stringify(parsed, null, 2), 'utf8');
@@ -419,6 +534,11 @@ export function layoutApi(): Plugin {
             res.end(JSON.stringify({ error: 'invalid JSON' }));
           }
         });
+        return;
+      }
+
+      if (req.method === 'DELETE' && url === ROUTE) {
+        await sendLayoutWrite(req, res, file, '');
         return;
       }
 

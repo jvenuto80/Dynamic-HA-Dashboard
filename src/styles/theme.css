@@ -5924,6 +5924,22 @@ button.noc-port:hover { transform: translateY(-1px); }
 .noc-header-toggle.on { color: var(--text-primary); border-color: rgba(var(--accent-rgb), 0.5); background: rgba(var(--accent-rgb), 0.1); }
 .noc-header-toggle .mdi:first-child { font-size: 17px; }
 .noc-header-toggle-eye { font-size: 14px; opacity: 0.7; }
+
+/* NOC page: regular tile area below the monitor + Monitor/Tiles edit switch */
+.noc-tile-area { margin-top: 18px; }
+.noc-edit-shell { display: flex; flex-direction: column; gap: 18px; }
+.noc-edit-mode {
+  display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px;
+  border-radius: 12px; background: var(--bg-glass); border: 1px solid var(--border-glass);
+}
+.noc-edit-mode-btn {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  padding: 8px 16px; border-radius: 9px; font-size: 13px; font-weight: 600;
+  background: transparent; border: 1px solid transparent; color: var(--text-muted);
+}
+.noc-edit-mode-btn.on { color: var(--text-primary); border-color: rgba(var(--accent-rgb), 0.5); background: rgba(var(--accent-rgb), 0.15); }
+.noc-edit-mode-btn .mdi { font-size: 17px; }
+.noc-edit-tiles-hint { margin: 0; }
 .noc-build-api { background: rgba(255,255,255,0.02); border: 1px solid var(--border-glass); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .noc-build-api-url { width: 100%; background: var(--bg-secondary); border: 1px solid var(--border-glass); color: var(--text-primary); border-radius: 7px; padding: 7px 10px; font-size: 12.5px; font-family: ui-monospace, monospace; }
 
