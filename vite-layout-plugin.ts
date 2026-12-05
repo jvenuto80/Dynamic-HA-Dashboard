@@ -1,8 +1,8 @@
 import type { Plugin, ViteDevServer } from 'vite';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { lookup } from 'node:dns/promises';
 import type { LookupAddress } from 'node:dns';
 import { isIP } from 'node:net';
@@ -143,6 +143,54 @@ const PROXY_ROUTE = '/fetch-json';
 const MAX_BYTES = 512 * 1024;
 const PROXY_MAX_BYTES = 256 * 1024;
 
+type JsonObject = Record<string, unknown>;
+
+function isPlainObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Read the stored settings; a missing, empty, or malformed file is `{}`. */
+async function readSettingsObject(file: string): Promise<JsonObject> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(file, 'utf8'));
+    return isPlainObject(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Write via a temp file in the same directory, then rename into place, so a
+ *  crash mid-write never leaves a truncated settings file behind. */
+async function writeFileAtomic(file: string, data: string): Promise<void> {
+  const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`);
+  try {
+    await writeFile(tmp, data, 'utf8');
+    await rename(tmp, file);
+  } catch (err) {
+    await unlink(tmp).catch(() => {});
+    throw err;
+  }
+}
+
+/** Shallow-merge `patch` into `base`. A key whose value is null is deleted;
+ *  keys absent from `patch` are kept unchanged. */
+function mergeSettings(base: JsonObject, patch: JsonObject): JsonObject {
+  const merged: JsonObject = { ...base, ...patch };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) delete merged[key];
+  }
+  return merged;
+}
+
+// Serialize settings read-modify-write cycles so concurrent saves can't lose
+// each other's keys.
+let settingsQueue: Promise<unknown> = Promise.resolve();
+function withSettingsLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = settingsQueue.then(task, task);
+  settingsQueue = run.catch(() => {});
+  return run;
+}
+
 /**
  * Tiny dev/preview middleware that lets the dashboard read and write its
  * custom layout to a JSON file in the project root (shared across devices).
@@ -160,7 +208,10 @@ const PROXY_MAX_BYTES = 256 * 1024;
  *
  * And the shared (non-credential) app settings, synced across devices (#8):
  *   GET  /settings  -> 200 { ...settings } | 204 (none stored)
- *   POST /settings  -> 200 { ok: true }
+ *   POST|PUT /settings -> 200 { ok: true } | 400 (body not a JSON object)
+ *     The body is a partial update: its top-level keys are shallow-merged into
+ *     the stored settings object. Keys omitted from the body are kept; a key
+ *     set to null is deleted. (/layout and /connection replace the whole file.)
  *   DELETE /settings -> 200 { ok: true }
  */
 export function layoutApi(): Plugin {
@@ -327,6 +378,35 @@ export function layoutApi(): Plugin {
           if (tooBig) {
             res.statusCode = 413;
             res.end(JSON.stringify({ error: 'payload too large' }));
+            return;
+          }
+          if (file === SETTINGS_FILE) {
+            // Settings are merged server-side, never replaced: a client that
+            // saves one key (or never fetched first) must not wipe the rest.
+            // Top-level keys in the body overwrite stored ones, omitted keys
+            // are kept, and a key sent as JSON null is deleted.
+            let patch: unknown;
+            try {
+              patch = JSON.parse(body);
+            } catch {
+              patch = undefined;
+            }
+            if (!isPlainObject(patch)) {
+              res.statusCode = 400;
+              res.end(JSON.stringify({ error: 'invalid JSON body: expected an object' }));
+              return;
+            }
+            try {
+              await withSettingsLock(async () => {
+                const merged = mergeSettings(await readSettingsObject(file), patch as JsonObject);
+                await writeFileAtomic(file, JSON.stringify(merged, null, 2));
+              });
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ ok: true }));
+            } catch {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ error: 'failed to save settings' }));
+            }
             return;
           }
           try {
