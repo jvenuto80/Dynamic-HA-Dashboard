@@ -6,6 +6,14 @@ import { EntityPicker } from './DashboardView';
 import { DetailPanel } from './DetailPanel';
 import { isRoomTile, makeRoomTile, roomAreaId, roomDeviceDomains, roomShow, ROOM_DEVICE_DOMAINS } from '../lib/roomTile';
 import { entitySummary } from '../lib/entityInfo';
+import {
+  parseThreatMap,
+  resolveThreatMapConfig,
+  THREAT_MAP_DEFAULTS,
+  THREAT_MAP_MAX_POINTS_LIMIT,
+  THREAT_MAP_TILE_ID,
+} from '../lib/threatMap';
+import type { ThreatMapConfig } from '../types';
 
 const SIZES: TileSize[] = ['1x1', '2x1', '1x2', '2x2'];
 const ROOM_SIZES: TileSize[] = ['2x1', '2x2'];
@@ -66,15 +74,17 @@ interface Props {
 /** Per-tile settings popover: name, icon, size, camera, linked entities, quick actions. */
 export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onChange, onRemove, onClose, callHA, getHistory }: Props) {
   const { t } = useTranslation();
-  const [sub, setSub] = useState<'camera' | 'link' | 'artwork' | 'exclude' | null>(null);
+  const [sub, setSub] = useState<'camera' | 'link' | 'artwork' | 'exclude' | 'threat' | null>(null);
   const [flyoutOpen, setFlyoutOpen] = useState(false);
   // Local mirror for free-text fields so the caret doesn't jump to the end while
   // typing (the layout state round-trips asynchronously through the parent).
   const [nameDraft, setNameDraft] = useState(re.name ?? '');
   const [iconDraft, setIconDraft] = useState(re.icon ?? '');
   const room = isRoomTile(re.entity_id);
+  const threat = re.entity_id === THREAT_MAP_TILE_ID;
+  const wide = room || threat;
   const show = roomShow(re);
-  const sizeOptions = room ? ROOM_SIZES : SIZES;
+  const sizeOptions = wide ? ROOM_SIZES : SIZES;
   const excluded = re.exclude ?? [];
   const deviceDomains = roomDeviceDomains(re);
   const roomSensors = (deviceClass: string) =>
@@ -108,7 +118,9 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
   const entity = entities[re.entity_id];
   const fallbackName = room
     ? areas.find((a) => a.area_id === roomAreaId(re))?.name || re.entity_id
-    : (entity?.attributes.friendly_name as string) || re.entity_id;
+    : threat
+      ? t('tm_label')
+      : (entity?.attributes.friendly_name as string) || re.entity_id;
   const links = re.links ?? [];
   const actions = re.actions ?? [];
 
@@ -201,7 +213,7 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
               {sizeOptions.map((s) => (
                 <button
                   key={s}
-                  className={`ts-size-btn ${(re.size ?? (room ? '2x1' : '1x1')) === s ? 'active' : ''}`}
+                  className={`ts-size-btn ${(re.size ?? (wide ? '2x1' : '1x1')) === s ? 'active' : ''}`}
                   onClick={() => onChange({ size: s })}
                 >
                   {s}
@@ -361,7 +373,16 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
             </>
           )}
 
-          {!room && (
+          {threat && (
+            <ThreatMapFields
+              re={re}
+              entities={entities}
+              onChange={(patch) => onChange({ threatMap: { ...re.threatMap, ...patch } })}
+              onPickSource={() => setSub('threat')}
+            />
+          )}
+
+          {!room && !threat && (
           <>
           {/* Slide to dim (lights only) — on by default */}
           {re.entity_id.split('.')[0] === 'light' && (
@@ -656,6 +677,16 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
           onPick={(id) => { onChange({ exclude: [...excluded, id] }); setSub(null); }}
         />
       )}
+      {sub === 'threat' && (
+        <EntityPicker
+          entities={entities}
+          existing={new Set(re.threatMap?.entity_id ? [re.threatMap.entity_id] : [])}
+          domainFilter={['sensor']}
+          title={t('tm_pick')}
+          onClose={() => setSub(null)}
+          onPick={(id) => { onChange({ threatMap: { ...re.threatMap, entity_id: id } }); setSub(null); }}
+        />
+      )}
       {sub === 'artwork' && (
         <EntityPicker
           entities={entities}
@@ -689,5 +720,152 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
         </div>
       )}
     </div>
+  );
+}
+
+/** Text input with a local draft so the caret doesn't jump while the layout
+ *  round-trips. Empty input stores `undefined` (the default applies). */
+function DraftField({
+  label,
+  value,
+  placeholder,
+  onCommit,
+  type = 'text',
+}: {
+  label: string;
+  value: string | number | undefined;
+  placeholder: string;
+  onCommit: (v: string) => void;
+  type?: 'text' | 'number';
+}) {
+  const [draft, setDraft] = useState(value == null ? '' : String(value));
+  return (
+    <label className="ts-field">
+      <span>{label}</span>
+      <input
+        type={type}
+        value={draft}
+        placeholder={placeholder}
+        spellCheck={false}
+        autoCapitalize="off"
+        onChange={(e) => {
+          setDraft(e.target.value);
+          onCommit(e.target.value.trim());
+        }}
+      />
+    </label>
+  );
+}
+
+/** Threat map tile settings: source sensor, field mapping, masking, hiding. */
+function ThreatMapFields({
+  re,
+  entities,
+  onChange,
+  onPickSource,
+}: {
+  re: RoomEntity;
+  entities: HassEntities;
+  onChange: (patch: Partial<ThreatMapConfig>) => void;
+  onPickSource: () => void;
+}) {
+  const { t } = useTranslation();
+  const cfg = resolveThreatMapConfig(re.threatMap);
+  const source = cfg.entity_id ? entities[cfg.entity_id] : undefined;
+  const data = parseThreatMap(source, re.threatMap);
+  const D = THREAT_MAP_DEFAULTS;
+  const textField = (key: 'listPath' | 'ipField' | 'countryField' | 'latField' | 'lonField' | 'homePath', label: string) => (
+    <DraftField
+      key={key}
+      label={label}
+      value={re.threatMap?.[key]}
+      placeholder={D[key]}
+      onCommit={(v) => onChange({ [key]: v || undefined })}
+    />
+  );
+
+  return (
+    <>
+      <div className="ts-field">
+        <span>{t('tm_source')}</span>
+        <div className="ts-chip-row">
+          {cfg.entity_id ? (
+            <span className="ts-chip">
+              {(source?.attributes.friendly_name as string) || cfg.entity_id}
+              <button onClick={() => onChange({ entity_id: undefined })} title={t('tile_close')}>
+                <span className="mdi mdi-close" />
+              </button>
+            </span>
+          ) : (
+            <button className="ts-add" onClick={onPickSource}>
+              <span className="mdi mdi-earth" /> {t('tm_pick')}
+            </button>
+          )}
+        </div>
+        <small className="ts-hint">
+          {data.status === 'ok'
+            ? t('tm_status', { rows: data.total, placed: data.points.length, unplaced: data.unplaced.length })
+            : data.status === 'no_entity'
+              ? t('tm_not_configured')
+              : data.status === 'missing'
+                ? t('tm_status_missing')
+                : data.status === 'unavailable'
+                  ? t('tm_status_unavailable')
+                  : `${t('tm_no_points')} — ${t('tm_path', { path: cfg.listPath })}`}
+        </small>
+      </div>
+
+      {textField('listPath', t('tm_list_path'))}
+      {textField('ipField', t('tm_ip_field'))}
+      {textField('countryField', t('tm_country_field'))}
+      {textField('latField', t('tm_lat_field'))}
+      {textField('lonField', t('tm_lon_field'))}
+      {textField('homePath', t('tm_home_path'))}
+      <DraftField
+        label={t('tm_max_points')}
+        type="number"
+        value={re.threatMap?.maxPoints}
+        placeholder={String(D.maxPoints)}
+        onCommit={(v) => {
+          const n = Number(v);
+          onChange({
+            maxPoints:
+              v && Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), THREAT_MAP_MAX_POINTS_LIMIT) : undefined,
+          });
+        }}
+      />
+
+      <label className="ts-toggle-field">
+        <div className="ts-toggle-text">
+          <span>{t('tm_mask_ip')}</span>
+          <small>{t('tm_mask_ip_desc')}</small>
+        </div>
+        <button
+          className={`ts-switch ${cfg.maskIp ? 'on' : ''}`}
+          role="switch"
+          aria-checked={cfg.maskIp}
+          onClick={() => onChange({ maskIp: !cfg.maskIp })}
+        >
+          <span className="ts-switch-knob" />
+        </button>
+      </label>
+
+      <label className="ts-toggle-field">
+        <div className="ts-toggle-text">
+          <span>{t('tm_hide_empty')}</span>
+          <small>{t('tm_hide_empty_desc')}</small>
+        </div>
+        <button
+          className={`ts-switch ${cfg.hideWhenEmpty ? 'on' : ''}`}
+          role="switch"
+          aria-checked={cfg.hideWhenEmpty}
+          onClick={() => onChange({ hideWhenEmpty: !cfg.hideWhenEmpty })}
+        >
+          <span className="ts-switch-knob" />
+        </button>
+      </label>
+
+      <small className="ts-hint">{t('tm_coarse_hint')}</small>
+    </>
   );
 }

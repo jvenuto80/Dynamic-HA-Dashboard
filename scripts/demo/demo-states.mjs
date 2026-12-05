@@ -148,6 +148,18 @@ export function demoStates() {
   sensor('sensor.ups_runtime', 'UPS Runtime', 38, 'min', null);
   add('sensor.demo_ups_status', 'Online', { friendly_name: 'UPS Status' });
   sensor('sensor.network_clients', 'Network Clients', 37, null, null);
+  // Threat map demo: documentation-range IPs only (RFC 5737 / RFC 3849).
+  const threats = [
+    { ip: '203.0.113.24', country: 'Brazil', cc: 'BR' },
+    { ip: '198.51.100.77', country: 'Germany', cc: 'DE', lat: 50.1, lon: 8.7 },
+    { ip: '192.0.2.143', cc: 'JP' },
+    { ip: '2001:db8:4c2:9::17', country: 'Australia', cc: 'AU' },
+    { ip: '203.0.113.201', country: 'South Africa' },
+    { ip: '198.51.100.5', country: 'Canada', cc: 'CA' },
+  ];
+  add('sensor.demo_blocked_threats', String(threats.length), {
+    friendly_name: 'Blocked Threats', icon: 'mdi:shield-alert', threats, home: { lat: 39.8, lon: -98.6 },
+  });
   for (const c of ['reverse_proxy', 'photo_library', 'media_library', 'home_backup']) {
     add(`binary_sensor.container_${c}`, 'on', { friendly_name: `Container ${c.replace(/_/g, ' ')}`, device_class: 'running' });
   }

@@ -93,6 +93,16 @@ starter (`light.living_room`, `climate.thermostat`, `scene.good_morning`, …).
   `people` in `settings.json` (synced through `/settings`) to
   `[{ "entity_id": "person.alex", "name": "Alex" }]`.
 
+### Threat map tile
+
+An opt-in tile (**+ Add tile → Threat Map**) that maps IPs from any sensor's
+list attribute, e.g. `threats: [{ "ip": "203.0.113.24", "cc": "BR" }]`
+(`country`, `cc`, and optional `lat`/`lon` per row). Configure the sensor and
+field names in the tile's settings. IP masking and hide-when-empty are on by
+default. Rows without coordinates go to a coarse country centroid. The map is
+inline SVG, so the tile makes no external requests. See the main README for the
+data shape.
+
 ### Bringing an existing layout over
 
 If you already built a dashboard on another device:
@@ -102,8 +112,9 @@ If you already built a dashboard on another device:
    (all NOC nodes, pills, ports — speed, client, PoE/power-cycle bindings, role
    and node-to-node links — panels and per-board header toggles) plus your
    appearance preferences (theme, accent, weather source, and date &amp; duration
-   formats). It deliberately leaves out your HA URL and token, so it's safe to
-   share or carry between machines.
+   formats). It deliberately leaves out your HA URL and token, and strips API
+   tokens from tiles and NOC panels, so it's safe to share or carry between
+   machines. Re-enter any API tokens after importing.
 2. On this app, **connect first** — **Settings → Home Assistant**, enter your
    URL + **Long-Lived Access Token**, then **Save & reload**.
 3. Then **Settings → Dashboard data → Import layout**, pick the file. The board

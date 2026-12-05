@@ -107,6 +107,8 @@ export const SPECIAL_TILES: Record<string, SpecialTileDef> = {
   'glance.calendar': { name: 'Up Next (Calendar)', icon: 'mdi-calendar' },
   /** Picker sentinel — picking opens the Area chooser; stored tiles use glance.room.<areaId>. */
   'glance.room': { name: 'Room Summary', icon: 'mdi-floor-plan' },
+  /** Opt-in map of a sensor's IP/country list attribute (configured per tile). */
+  'glance.threat_map': { name: 'Threat Map', icon: 'mdi-earth' },
 };
 
 export const isSpecialTile = (entityId: string): boolean =>
