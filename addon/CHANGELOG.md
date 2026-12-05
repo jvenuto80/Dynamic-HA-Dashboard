@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.5.0
+
+- **New: regular tiles on network-monitor (NOC) pages.** Tiles saved on a NOC
+  page now render in the normal tile grid below the monitor panels, using the
+  same tiles as other pages (entity tiles, Up Next calendar, Threat Map, tile
+  sizes, flyouts). In edit mode, a **Monitor / Tiles** switch at the top picks
+  between the NOC builder (default, unchanged) and the regular tile editor for
+  that page. A NOC page without tiles looks exactly as before.
+- **Fix: a stale tab or wall tablet can no longer overwrite a newer layout.**
+  The dashboard loaded `/layout` once and every edit posted the whole layout
+  with no version, and the server replaced the file blindly. A device that
+  loaded before another client (or the HA UI / API) changed the layout would
+  silently undo those changes on its next edit; a newly added tile was lost
+  this way. Saves now carry the layout revision. A stale save is refused with
+  409 and nothing is written. The dashboard then reloads the newer layout and
+  shows a notice that your last edit was not applied, so redo it. When a
+  dashboard tab becomes visible again and has no unsaved edit (and is not in
+  edit mode), it quietly reloads the layout if it changed elsewhere.
+- **`/layout` API: ETag / If-Match.** `GET /layout` returns `ETag: "<revision>"`
+  (sha256 of the stored file). `POST`/`PUT`/`DELETE /layout` accept
+  `If-Match: "<revision>"`. A mismatch returns `409 {"error":"layout changed",
+  "revision":"<current>"}` and leaves the file untouched. `If-Match` is optional
+  for backward compatibility: scripts that omit it keep working (the write is
+  logged as unversioned). Success returns `{"ok":true,"revision":"<new>"}` and
+  the new `ETag`. The layout file is now written atomically.
+
 ## 2.4.0
 
 - **New: threat map tile (opt-in).** Add **Threat Map** from the tile picker and

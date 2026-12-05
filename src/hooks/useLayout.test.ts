@@ -96,4 +96,37 @@ describe('layout persistence', () => {
     expect(renderHook().saveError).toBeNull();
     expect(renderHook().views[0].name).toBe('Latest');
   });
+  it('sends the revision from the last save as If-Match', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, revision: 'rev-1' }), {
+      status: 200, headers: { ETag: '"rev-1"' },
+    }));
+    renderHook().renameView('main', 'First');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers).get('If-Match')).toBeNull();
+    renderHook().renameView('main', 'Second');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(new Headers(vi.mocked(fetch).mock.calls[1][1]?.headers).get('If-Match')).toBe('"rev-1"');
+  });
+
+  it('on 409 reloads the newer layout, shows a notice and never resubmits the stale copy', async () => {
+    const newer = [{ id: 'main', name: 'Saved elsewhere', icon: 'mdi-home', sections: [], rows: [] }];
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'layout changed', revision: 'rev-b' }), { status: 409 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(newer), { status: 200, headers: { ETag: '"rev-b"' } }));
+    renderHook().renameView('main', 'Stale edit');
+    await vi.advanceTimersByTimeAsync(500);
+    const after = renderHook();
+    expect(after.views[0].name).toBe('Saved elsewhere');
+    expect(after.layoutConflict).toBe(true);
+    expect(after.saveError).toBeNull();
+    expect(after.saving).toBe(false);
+    after.retrySave();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(vi.mocked(fetch).mock.calls.map((call) => call[1]?.method ?? 'GET')).toEqual(['POST', 'GET']);
+    renderHook().dismissLayoutConflict();
+    expect(renderHook().layoutConflict).toBe(false);
+    renderHook().renameView('main', 'Redone');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(new Headers(vi.mocked(fetch).mock.calls[2][1]?.headers).get('If-Match')).toBe('"rev-b"');
+  });
 });

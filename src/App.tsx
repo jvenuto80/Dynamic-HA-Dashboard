@@ -37,7 +37,8 @@ export default function App() {
   const { entities, connected, error, callHA, getForecast, getHistory, getCalendarEvents, searchMusic, playMusic, getMaPlayers, converse } = useHomeAssistant();
   // Room Summary engine (#47) + tile UI (#48).
   const haConnection = useHaConnection();
-  const layout = useLayout();
+  const [editing, setEditing] = useState(false);
+  const layout = useLayout(editing);
   const { views } = layout;
   // Remember the page across reloads so pull-to-refresh (which reloads the app)
   // lands back on the page you were on, not the first one. sessionStorage means
@@ -62,7 +63,6 @@ export default function App() {
   // Full-bleed now-playing "lock screen" (issue #18), opened by tapping a
   // playing media tile that carries artwork.
   const [takeoverEntity, setTakeoverEntity] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
   // Registries are large on big installs — only load them when a Room tile needs them.
   const hasRoomTiles = useMemo(
     () =>
@@ -428,6 +428,16 @@ export default function App() {
             <span>{t('app_save_failed')}</span>
             <button className="toolbar-btn" onClick={layout.retrySave} title={layout.saveError}>
               <span className="mdi mdi-refresh" aria-hidden="true" /> {t('app_retry_save')}
+            </button>
+          </div>
+        )}
+
+        {layout.layoutConflict && (
+          <div className="layout-save-error" role="alert">
+            <span className="mdi mdi-alert-circle-outline" aria-hidden="true" />
+            <span>{t('app_layout_conflict')}</span>
+            <button className="toolbar-btn" onClick={layout.dismissLayoutConflict}>
+              <span className="mdi mdi-close" aria-hidden="true" /> {t('app_dismiss')}
             </button>
           </div>
         )}

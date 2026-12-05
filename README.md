@@ -173,6 +173,35 @@ stored on the tile in your layout.
 - The map is an inline SVG drawn in the browser. **No external requests**: no
   map tiles, CDNs, fonts or images. Tap the tile for a list of the points.
 
+## Tiles on network-monitor pages
+
+A network-monitor (NOC) page can also hold ordinary tiles. They show below the
+monitor panels, in the same grid and with the same tiles as any other page
+(Threat Map and Up Next included). In edit mode, use the **Monitor / Tiles**
+switch at the top of the page: **Monitor** is the NOC builder, **Tiles** is the
+normal tile editor for that page. A NOC page with no tiles looks the same as
+before.
+
+## Layout API: revisions (ETag / If-Match)
+
+The layout is shared by every device, so writes are checked against a revision
+to stop a stale tab or tablet from overwriting newer changes. If you script
+against `/layout`:
+
+- `GET /layout` → `200` layout JSON, or `204` when nothing is saved. Both carry
+  `ETag: "<revision>"` (sha256 of the stored file).
+- `POST`/`PUT /layout` (body = layout JSON) and `DELETE /layout` (reset) accept
+  `If-Match: "<revision>"`. If it doesn't match the current revision you get
+  `409 {"error":"layout changed","revision":"<current>"}` and nothing is
+  written: GET again, reapply your change, retry.
+- Success → `200 {"ok":true,"revision":"<new>"}` plus the new `ETag`.
+- `If-Match` is optional for backward compatibility. Writes without it are still
+  accepted (and logged), but they can overwrite someone else's newer edit.
+
+In the dashboard, a refused save reloads the newer layout and shows a notice
+asking you to redo your last edit. A tab that becomes visible again (with no
+unsaved edit, not in edit mode) quietly picks up layout changes made elsewhere.
+
 ---
 
 ## Run as a Home Assistant App

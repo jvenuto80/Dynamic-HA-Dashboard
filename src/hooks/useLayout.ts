@@ -2,6 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { views as defaultViews } from '../config';
 import { redactSecrets, syncSections, withRows } from '../lib/layout';
 import { applyMediaOverride } from '../lib/mediaDevices';
+import {
+  canRefreshOnFocus,
+  classifySaveResponse,
+  ifMatchHeaders,
+  revisionFromLoad,
+  shouldAdoptRemote,
+} from '../lib/layoutRevision';
 import { getExportableSettings, applyImportedSettings } from '../settings';
 import type { DashRow, DashView, GlanceButtonConfig, GlanceMetric, MediaTileConfig, NocConfig, NocMetric, NocNode, RoomEntity, TileSize } from '../types';
 
@@ -16,31 +23,73 @@ function clone<T>(v: T): T {
     : JSON.parse(JSON.stringify(v));
 }
 
-export function useLayout() {
+type RemoteLayout = { revision: string | null; views: DashView[] | null };
+
+/** GET /layout. `views` is null when nothing usable is stored (204/empty). */
+async function fetchRemoteLayout(): Promise<RemoteLayout> {
+  const res = await fetch(ENDPOINT, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Layout load failed (HTTP ${res.status}).`);
+  let data: unknown = null;
+  let parsed = false;
+  if (res.status !== 204) {
+    try {
+      data = await res.json();
+      parsed = true;
+    } catch {
+      /* empty/invalid file → defaults */
+    }
+  }
+  const usable = Array.isArray(data) && data.length > 0;
+  return {
+    revision: revisionFromLoad(res.status, res.headers.get('ETag'), parsed),
+    views: usable ? (data as DashView[]) : null,
+  };
+}
+
+const FOCUS_REFRESH_DEBOUNCE_MS = 400;
+
+/** @param editing Whether the dashboard is in edit mode (suppresses the quiet
+ *  stale-tab refresh so an in-progress edit is never replaced). */
+export function useLayout(editing = false) {
   const [views, setViews] = useState<DashView[]>(() => withRows(clone(defaultViews)));
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** Set when a save was rejected because the layout changed elsewhere. */
+  const [layoutConflict, setLayoutConflict] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveSequence = useRef(0);
   const pendingSave = useRef<DashView[] | null | undefined>(undefined);
+  // Revision (server ETag) of the layout this tab is editing; null = unversioned.
+  const revision = useRef<string | null>(null);
+  // Saves run one at a time so each sends the revision returned by the last.
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const loadedRef = useRef(false);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+
+  const adoptRemote = useCallback((remote: RemoteLayout) => {
+    revision.current = remote.revision;
+    setViews(remote.views ? withRows(remote.views) : withRows(clone(defaultViews)));
+  }, []);
 
   // Load saved layout (falls back to defaults on 204/error).
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(ENDPOINT);
-        if (res.ok && res.status !== 204) {
-          const data = (await res.json()) as DashView[];
-          if (!cancelled && Array.isArray(data) && data.length) {
-            setViews(withRows(data));
-          }
+        const remote = await fetchRemoteLayout();
+        if (!cancelled) {
+          revision.current = remote.revision;
+          if (remote.views) setViews(withRows(remote.views));
         }
       } catch {
-        /* keep defaults */
+        /* keep defaults; no revision → first save is unversioned */
       } finally {
-        if (!cancelled) setLoaded(true);
+        if (!cancelled) {
+          loadedRef.current = true;
+          setLoaded(true);
+        }
       }
     })();
     return () => {
@@ -48,37 +97,113 @@ export function useLayout() {
     };
   }, []);
 
+  // Stale-tab refresh: when a tab/tablet becomes visible again and holds no
+  // unsaved edit (and isn't in edit mode), quietly GET /layout and adopt it if
+  // the revision moved. Read-only — this never POSTs.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let inFlight = false;
+    const canRefresh = () =>
+      canRefreshOnFocus({
+        loaded: loadedRef.current,
+        visible: document.visibilityState === 'visible',
+        editing: editingRef.current,
+        pendingSave: pendingSave.current !== undefined,
+      });
+    const refresh = async () => {
+      if (inFlight || !canRefresh()) return;
+      inFlight = true;
+      const before = revision.current;
+      try {
+        const remote = await fetchRemoteLayout();
+        // Re-check: an edit may have started while the GET was in flight.
+        if (canRefresh() && revision.current === before && shouldAdoptRemote(before, remote.revision)) {
+          adoptRemote(remote);
+        }
+      } catch {
+        /* offline — try again on the next focus */
+      } finally {
+        inFlight = false;
+      }
+    };
+    const schedule = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(refresh, FOCUS_REFRESH_DEBOUNCE_MS);
+    };
+    document.addEventListener('visibilitychange', schedule);
+    window.addEventListener('focus', schedule);
+    return () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+      window.removeEventListener('focus', schedule);
+    };
+  }, [adoptRemote]);
+
+  /** A save was rejected (409): never resubmit the stale copy. Drop any queued
+   *  save, reload the server layout, and tell the user to redo the edit. */
+  const handleConflict = useCallback(async () => {
+    saveSequence.current++;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    pendingSave.current = undefined;
+    setSaving(false);
+    setSaveError(null);
+    setLayoutConflict(true);
+    try {
+      adoptRemote(await fetchRemoteLayout());
+    } catch {
+      // Keep the stale revision so the next edit hits 409 again and retries
+      // the reload instead of overwriting the newer layout.
+    }
+  }, [adoptRemote]);
+
   const persist = useCallback((next: DashView[] | null) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     const sequence = ++saveSequence.current;
     setSaving(true);
     setSaveError(null);
+    setLayoutConflict(false);
     // Rebuild the legacy `sections` from the canonical `rows` before saving so
     // the on-disk file never carries stale sections (edits only touch `rows`).
     const payload = next === null ? null : syncSections(next);
     pendingSave.current = payload;
-    saveTimer.current = setTimeout(async () => {
-      try {
-        const res = await fetch(ENDPOINT, payload === null ? { method: 'DELETE' } : {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) throw new Error(`Layout save failed (HTTP ${res.status}).`);
-        if (saveSequence.current === sequence) pendingSave.current = undefined;
-      } catch (err) {
-        if (saveSequence.current === sequence) {
-          setSaveError(err instanceof Error ? err.message : 'Layout save failed.');
+    saveTimer.current = setTimeout(() => {
+      saveChain.current = saveChain.current.then(async () => {
+        // A newer edit (or a conflict) superseded this payload while queued.
+        if (saveSequence.current !== sequence) return;
+        try {
+          const headers = ifMatchHeaders(revision.current);
+          const res = await fetch(ENDPOINT, payload === null ? { method: 'DELETE', headers } : {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...headers },
+            body: JSON.stringify(payload),
+          });
+          const body: unknown = res.status === 409 || res.ok ? await res.json().catch(() => null) : null;
+          const outcome = classifySaveResponse(res.status, res.headers.get('ETag'), body);
+          if (outcome.type === 'conflict') {
+            await handleConflict();
+            return;
+          }
+          if (outcome.type === 'error') throw new Error(`Layout save failed (HTTP ${outcome.status}).`);
+          revision.current = outcome.revision;
+          if (saveSequence.current === sequence) pendingSave.current = undefined;
+        } catch (err) {
+          if (saveSequence.current === sequence) {
+            setSaveError(err instanceof Error ? err.message : 'Layout save failed.');
+          }
+        } finally {
+          if (saveSequence.current === sequence) setSaving(false);
         }
-      } finally {
-        if (saveSequence.current === sequence) setSaving(false);
-      }
+      });
     }, 500);
-  }, []);
+  }, [handleConflict]);
 
   const retrySave = useCallback(() => {
     if (pendingSave.current !== undefined) persist(pendingSave.current);
   }, [persist]);
+
+  const dismissLayoutConflict = useCallback(() => setLayoutConflict(false), []);
 
   /** Apply a mutation to one view, update state, and queue a save. */
   const mutateView = useCallback(
@@ -726,6 +851,8 @@ export function useLayout() {
     saving,
     saveError,
     retrySave,
+    layoutConflict,
+    dismissLayoutConflict,
     setRows,
     addRow,
     removeRow,

@@ -78,6 +78,14 @@ host port does not authenticate that request.
 - If a save or reset fails, **Layout not saved** stays visible, including after
   leaving edit mode. Use **Retry save** before closing or reloading the page;
   failed changes remain in memory until they are successfully saved.
+- If another device changed the layout since this one loaded it, your save is
+  refused instead of overwriting theirs: the newer layout is reloaded and a
+  notice asks you to redo your last edit. Scripts writing `/layout` can send
+  `If-Match` with the `ETag` from `GET /layout` (optional; a stale revision gets
+  `409`). See the main README.
+- **Network-monitor (NOC) pages** can also hold regular tiles, shown below the
+  monitor panels. In edit mode, switch between **Monitor** and **Tiles** at the
+  top of the page.
 
 ### Personalising
 
