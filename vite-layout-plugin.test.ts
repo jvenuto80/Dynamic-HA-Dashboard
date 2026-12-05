@@ -7,7 +7,7 @@ import { PassThrough } from 'node:stream';
 import type { ViteDevServer } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('node:fs/promises', () => ({ readFile: vi.fn(), writeFile: vi.fn() }));
+vi.mock('node:fs/promises', () => ({ readFile: vi.fn(), writeFile: vi.fn(), rename: vi.fn(), unlink: vi.fn() }));
 vi.mock('node:dns/promises', () => ({ lookup: vi.fn() }));
 vi.mock('node:http', () => ({ request: vi.fn() }));
 vi.mock('node:https', () => ({ request: vi.fn() }));

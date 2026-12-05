@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.3.1
+
+- **Fix: saving one setting no longer wipes the others.** `POST /settings`
+  replaced the whole settings file with the request body, so saving a single
+  key (for example `{"theme":"midnight"}`) erased every other key, including
+  `people`. 2.3.0 only merged on the client, so a partial body, or a client
+  whose initial fetch failed, could still wipe the file.
+- The server now shallow-merges the body's top-level keys into the stored
+  settings (`POST` or `PUT`). Keys left out of the body are kept. **A key sent
+  as `null` is deleted** (for example `{"weatherEntity": null}`). The file is
+  written atomically, a missing or unreadable file counts as `{}`, and a body
+  that isn't a JSON object is rejected with 400. `/layout` and `/connection`
+  still replace their files as before.
+
 ## 2.3.0
 
 - **Settings sync keeps keys it doesn't know.** Saving settings now merges with
