@@ -78,7 +78,8 @@ sidebar gives way to **swipe navigation** and **pull-to-refresh**.
 - 🎨 **Theming** — 4 themes, full accent recolor, configurable date/time & duration formats.
 - 🌍 **Seven languages** — English, Russian, German, French, Polish, Dutch & Spanish; switch in **Settings → Appearance → Interface language**, remembered per device.
 - 👥 **Zero-config people & weather** — `person.*` and `weather.*` entities are auto-discovered.
-- 💾 **Backup & restore** — export your whole dashboard to a portable JSON file. → [Backup & Restore](https://github.com/jvenuto80/Dynamic-HA-Dashboard/wiki/Layout-Backup-and-Restore)
+- 🗺️ **Threat map tile** (opt-in) — plot IPs from any sensor's list attribute on an inline world map, with IP masking. → [Threat map tile](#threat-map-tile)
+- 💾 **Backup & restore** — export your whole dashboard to a portable JSON file; API tokens are stripped. → [Backup & Restore](https://github.com/jvenuto80/Dynamic-HA-Dashboard/wiki/Layout-Backup-and-Restore)
 - 📱 **Responsive + kiosk-ready** — wall display to phone, with **swipe navigation**, **pull-to-refresh**, and Fully Kiosk support.
 - 🏠 **Runs as a Home Assistant app** — Supervisor-managed, served in the sidebar via Ingress.
 
@@ -115,6 +116,62 @@ live in the add-on's layout and settings:
 
 Set your connection in the in-app **Settings** modal (HA URL + long-lived token),
 or copy `.env.example` → `.env`. Full first-run walkthrough → **[Configuration](https://github.com/jvenuto80/Dynamic-HA-Dashboard/wiki/Configuration)**.
+
+## Threat map tile
+
+An opt-in tile that plots a list of IP addresses from **any** sensor onto a small
+world map. Nothing about a particular firewall is built in: you point it at a
+sensor and tell it which attribute holds the list.
+
+**Feed it** a sensor whose attributes contain a list of rows. Each row needs an
+IP plus a country name or 2-letter code (`cc`); `lat`/`lon` are optional. An
+optional `home` attribute (`{ "lat", "lon" }`) draws a home marker.
+
+```json
+{
+  "state": "3",
+  "attributes": {
+    "threats": [
+      { "ip": "203.0.113.24", "country": "Brazil", "cc": "BR" },
+      { "ip": "198.51.100.77", "country": "Germany", "cc": "DE", "lat": 50.1, "lon": 8.7 },
+      { "ip": "2001:db8:4c2:9::17", "cc": "AU" }
+    ],
+    "home": { "lat": 39.8, "lon": -98.6 }
+  }
+}
+```
+
+One way to get there, e.g. for UniFi blocked traffic or any other firewall: a
+`command_line` (or template) sensor that polls your firewall's blocked-traffic
+list and exposes it as a list attribute:
+
+```yaml
+command_line:
+  - sensor:
+      name: Blocked threats
+      command: "python3 /config/scripts/blocked_threats.py"  # prints {"threats": [...]}
+      value_template: "{{ value_json.threats | length }}"
+      json_attributes: [threats]
+      scan_interval: 300
+```
+
+**Add it** in edit mode: **+ Add tile → Threat Map**. Its settings open right
+away. Pick the sensor and, if your data differs from the defaults, set the list
+path (`threats`, dotted paths like `data.blocked` work), the IP field (`ip`),
+country field (`country`, `cc` is always accepted), optional latitude/longitude
+fields (`lat`/`lon`), home path (`home`) and max points (`50`). Everything is
+stored on the tile in your layout.
+
+- **Mask IP addresses** (on by default) hides the last IPv4 octet
+  (`203.0.113.x`) and the IPv6 interface ID (`2001:db8:4c2:9::/64`).
+- **Hide when empty** (on by default) makes the tile take no space when the list
+  is empty or the sensor is unavailable. Edit mode always shows it, with the
+  configured path, so you can fix a wrong setting.
+- Rows without `lat`/`lon` are placed at a bundled **country centroid**. That is
+  coarse, country-level placement only. Rows whose country can't be resolved are
+  listed as text under the map instead of being guessed.
+- The map is an inline SVG drawn in the browser. **No external requests**: no
+  map tiles, CDNs, fonts or images. Tap the tile for a list of the points.
 
 ---
 

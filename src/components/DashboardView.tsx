@@ -29,6 +29,8 @@ import { isSpecialTile, SPECIAL_TILES } from '../lib/musicAssistant';
 import { isRoomTile, makeRoomTile, roomAreaId, roomSummaryOpts, ROOM_TILE_PICKER_ID } from '../lib/roomTile';
 import { isActiveState, entityIcon } from '../lib/entityInfo';
 import { CalendarTile } from './CalendarTile';
+import { ThreatMapEditFace, ThreatMapTile } from './ThreatMapTile';
+import { newThreatMapConfig, THREAT_MAP_TILE_ID } from '../lib/threatMap';
 import { RoomTile } from './RoomTile';
 import { groupMediaPlayers, pickRepresentative, deviceNameKey, collapseSpeakerGroups, mediaConfigFor as computeMediaConfig, artworkPickerExclusions } from '../lib/mediaDevices';
 import { cameraProxyUrl } from '../hooks/useCameraFeed';
@@ -445,6 +447,9 @@ function Tile({
           onOpen={onOpenCalendar}
         />
       );
+    }
+    if (re.entity_id === THREAT_MAP_TILE_ID) {
+      return <ThreatMapTile re={re} entities={entities} />;
     }
     return null;
   }
@@ -1290,6 +1295,18 @@ function EditableView(props: Props) {
               setPicker(null);
               return;
             }
+            if (entityId === THREAT_MAP_TILE_ID) {
+              // Opt-in tile: add with privacy-friendly defaults, then open its
+              // settings straight away so the user can pick a source sensor.
+              const ei = rows[picker.ri]?.columns[picker.ci]?.items.length ?? 0;
+              layout.addTile(view.id, picker.ri, picker.ci, {
+                entity_id: entityId,
+                threatMap: newThreatMapConfig(),
+              });
+              setSettings({ ri: picker.ri, ci: picker.ci, ei });
+              setPicker(null);
+              return;
+            }
             layout.addTile(view.id, picker.ri, picker.ci, { entity_id: entityId });
             setPicker(null);
           }}
@@ -1395,7 +1412,7 @@ function SortableTile({
       roomAreaId(item.re) ||
       item.re.entity_id
     : special
-      ? item.re.name || specialDef!.name
+      ? item.re.name || (item.re.entity_id === THREAT_MAP_TILE_ID ? t('tm_label') : specialDef!.name)
       : entity
         ? item.re.name || (entity.attributes.friendly_name as string)
         : item.re.entity_id;
@@ -1420,6 +1437,8 @@ function SortableTile({
             <div className="tile-sub">{t('room_tile_label')}</div>
           </div>
         </div>
+      ) : item.re.entity_id === THREAT_MAP_TILE_ID ? (
+        <ThreatMapEditFace re={item.re} entities={entities} name={name} />
       ) : special ? (
         <div className="tile ma-tile ma-tile-edit">
           <div className="tile-top">
@@ -1583,7 +1602,11 @@ export function EntityPicker({
             <button key={s.id} className="picker-item picker-special" onClick={() => onPick(s.id)}>
               <span className="picker-item-name">
                 <span className={`mdi ${s.icon} picker-special-icon`} />{' '}
-                {s.id === ROOM_TILE_PICKER_ID ? t('room_tile_label') : s.name}
+                {s.id === ROOM_TILE_PICKER_ID
+                  ? t('room_tile_label')
+                  : s.id === THREAT_MAP_TILE_ID
+                    ? t('tm_label')
+                    : s.name}
               </span>
               <span className="picker-special-badge">{t('dash_card')}</span>
             </button>

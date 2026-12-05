@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { views as defaultViews } from '../config';
-import { syncSections, withRows } from '../lib/layout';
+import { redactSecrets, syncSections, withRows } from '../lib/layout';
 import { applyMediaOverride } from '../lib/mediaDevices';
 import { getExportableSettings, applyImportedSettings } from '../settings';
 import type { DashRow, DashView, GlanceButtonConfig, GlanceMetric, MediaTileConfig, NocConfig, NocMetric, NocNode, RoomEntity, TileSize } from '../types';
@@ -668,6 +668,8 @@ export function useLayout() {
    *                   ambient/compact toggles, date & duration formats). The
    *                   connection (URL/token) is deliberately excluded — secrets
    *                   never travel in a shareable file.
+   *  Secret-like keys inside views (e.g. NOC API-stat `token`) are stripped too
+   *  via `redactSecrets`; after an import the user re-enters those tokens.
    *  Older exports were a bare `views` array; `importLayout` still accepts those. */
   const exportLayout = useCallback(() => {
     const backup = {
@@ -675,7 +677,7 @@ export function useLayout() {
       version: 1,
       exportedAt: new Date().toISOString(),
       settings: getExportableSettings(),
-      views: syncSections(views),
+      views: redactSecrets(syncSections(views)),
     };
     return JSON.stringify(backup, null, 2);
   }, [views]);

@@ -56,6 +56,7 @@ export const demoLayout = [
     rows: [row('Office', [
       col('Lights', [e('light.office', 'Ceiling'), e('light.office_strip', 'Desk Strip'), e('switch.office_fan', 'Fan')]),
       col('Sensors', [e('sensor.office_temperature', 'Temperature'), e('sensor.home_power', 'Home Power'), e('glance.calendar', 'Up Next')]),
+      col('Network', [e('glance.threat_map', 'Blocked Threats', { threatMap: { entity_id: 'sensor.demo_blocked_threats', maskIp: true, hideWhenEmpty: true } })]),
     ])],
   },
   {

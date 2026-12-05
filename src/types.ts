@@ -72,7 +72,31 @@ export interface RoomEntity {
   flagUnavailable?: boolean;
   /** Room tile: fold segments/sub-entities under their main device entity (default true). */
   collapseSegments?: boolean;
+  /** Threat map tile (`glance.threat_map`): source entity + field mapping. */
+  threatMap?: ThreatMapConfig;
   type?: 'light' | 'switch' | 'cover' | 'lock' | 'climate' | 'camera' | 'media_player' | 'vacuum' | 'sensor' | 'binary_sensor' | 'scene' | 'script' | 'room';
+}
+
+/** Threat map tile config (`glance.threat_map`), stored on the tile in the layout.
+ *  Defaults are resolved in src/lib/threatMap.ts. */
+export interface ThreatMapConfig {
+  /** Source HA entity whose attributes hold the list. */
+  entity_id?: string;
+  /** Dotted path into the entity attributes to the row array. */
+  listPath?: string;
+  ipField?: string;
+  /** Country name or ISO-2 code field (`cc` is also always accepted). */
+  countryField?: string;
+  latField?: string;
+  lonField?: string;
+  /** Dotted path to an optional `{ lat, lon }` home marker. */
+  homePath?: string;
+  /** Hide the last IPv4 octet / IPv6 interface id. Default true. */
+  maskIp?: boolean;
+  /** Render nothing (outside edit mode) when there's nothing to show. Default true. */
+  hideWhenEmpty?: boolean;
+  /** Cap on rows considered (sliced before painting). Default 50. */
+  maxPoints?: number;
 }
 
 export interface MediaTileConfig {

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.4.0
+
+- **New: threat map tile (opt-in).** Add **Threat Map** from the tile picker and
+  point it at any sensor whose attributes hold a list of `{ ip, country | cc,
+  lat?, lon? }` rows. List path and field names are set in the tile settings and
+  stored in the layout. Nothing about a specific firewall is built in. Rows
+  without coordinates are placed at a bundled country centroid (coarse,
+  country level). Unknown countries are listed as text instead of guessed.
+- The map is an inline SVG world outline. It makes no external requests: no
+  map tiles, CDN, fonts or images.
+- **IP masking** is on by default: the last IPv4 octet and the IPv6 interface ID
+  are hidden.
+- **Hide when empty** is on by default: the tile takes no space when the list
+  is empty or the sensor is unavailable. Edit mode always shows it, with the
+  configured path.
+- **Layout export now strips API tokens.** NOC API-stat `token` values and any
+  other `token`/`secret`/`password`-like keys in tile or panel config are
+  removed from the exported JSON. Credential query parameters in URLs are
+  blanked. The saved layout on disk is unchanged. After an import, re-enter API
+  tokens in the panel settings.
+
 ## 2.3.1
 
 - **Fix: saving one setting no longer wipes the others.** `POST /settings`

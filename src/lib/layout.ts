@@ -30,3 +30,30 @@ export function syncSections(views: DashView[]): DashView[] {
     return { ...v, rows, sections: rowsToSections(v) };
   });
 }
+
+/** Config keys treated as secrets and never written to an exported layout
+ *  (e.g. `NocApiStat.token`, `apiKey`, `client_secret`, `password`). */
+const SECRET_KEY = /(token|secret|password|passwd|api[_-]?key|authorization|bearer)$/i;
+/** Credential-looking query parameters inside URL strings. */
+const SECRET_QUERY = /([?&](?:[a-z_-]*token|api[_-]?key|apikey|key|secret|password|auth)=)[^&#]*/gi;
+
+/** Deep-copy a layout with every secret-like key removed and credential query
+ *  parameters blanked inside URLs. Used by layout export only — the on-disk
+ *  layout keeps its tokens so the running dashboard keeps working. */
+export function redactSecrets<T>(value: T): T {
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, child] of Object.entries(v as Record<string, unknown>)) {
+        // Entity-id keys (e.g. sceneStyles, mediaOverrides) contain a dot and are never secrets.
+        if (!k.includes('.') && SECRET_KEY.test(k)) continue;
+        out[k] = walk(child);
+      }
+      return out;
+    }
+    if (typeof v === 'string' && /^https?:\/\//i.test(v)) return v.replace(SECRET_QUERY, '$1');
+    return v;
+  };
+  return walk(value) as T;
+}

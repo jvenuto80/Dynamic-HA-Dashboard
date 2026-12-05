@@ -6487,6 +6487,127 @@ button.noc-port:hover { transform: translateY(-1px); }
   color: var(--text-muted);
 }
 
+/* Threat map tile (opt-in, inline SVG, static) */
+.threat-map-tile {
+  gap: 4px;
+}
+
+.tm-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.tm-icon {
+  color: var(--accent-primary);
+  font-size: 16px;
+}
+
+.tm-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tm-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.tm-map {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.tm-land path {
+  fill: var(--text-muted);
+  fill-opacity: 0.35;
+  stroke: var(--border-glass-light);
+  stroke-width: 0.4;
+}
+
+.tm-pt {
+  fill: var(--accent-red);
+  fill-opacity: 0.85;
+  stroke: var(--bg-primary);
+  stroke-width: 0.8;
+}
+
+/* Country-centroid placements are approximate: drawn hollow-ish. */
+.tm-pt-centroid {
+  fill-opacity: 0.45;
+  stroke: var(--accent-red);
+}
+
+.tm-home {
+  fill: var(--accent-green);
+  stroke: var(--bg-primary);
+  stroke-width: 0.8;
+}
+
+.tm-fallback {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tm-edit-path {
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tm-flyout .tm-map {
+  flex: none;
+  margin: 4px 0 12px;
+}
+
+.tm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tm-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.tm-table td {
+  padding: 6px 4px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.tm-table .tm-ip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text-primary);
+}
+
+.tm-row-unplaced td {
+  opacity: 0.7;
+}
+
+.tm-more {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 /* Room Summary tile (#48) */
 .room-summary-tile {
   cursor: pointer;
