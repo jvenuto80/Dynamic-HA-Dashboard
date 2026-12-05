@@ -1,7 +1,7 @@
 {
   "name": "ha-dashboard",
   "private": true,
-  "version": "2.2.2",
+  "version": "2.3.0",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
@@ -18,6 +18,7 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ci": "npm run build && playwright test",
     "screenshots": "node scripts/screenshots.mjs",
+    "shots:noc": "node scripts/noc-shots.mjs",
     "record": "node scripts/record-clips.mjs",
     "release": "node scripts/release.mjs"
   },

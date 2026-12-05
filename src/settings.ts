@@ -76,7 +76,7 @@ const DEFAULTS: AppSettings = {
   sceneWash: 'burst',
   pullToRefresh: true,
   assistButton: true,
-  people: [],
+  // people: left undefined so an unsynced device never overwrites the shared list.
 };
 
 let cache: AppSettings | null = null;
@@ -331,6 +331,26 @@ const SETTINGS_ENDPOINT = `${import.meta.env.BASE_URL}settings`.replace(/\/\/+/g
 
 const SYNCED_EXTRA: (keyof AppSettings)[] = ['nowPlayingTakeover', 'calendarChip', 'calendarEntities', 'statusDots', 'smartGrouping', 'sceneWash', 'pullToRefresh', 'assistButton', 'people'];
 
+/** The last settings object read from the server (used to preserve unknown keys). */
+let serverSettingsSeen: Record<string, unknown> | null = null;
+
+/**
+ * Body for POST /settings: everything already on the server, overlaid with
+ * this device's synced keys. Unknown keys survive; known keys take the local
+ * value. Pure so it can be unit-tested.
+ */
+export function mergeSettingsForPush(
+  server: Record<string, unknown> | null | undefined,
+  synced: Record<string, unknown>,
+): Record<string, unknown> {
+  const base = server && typeof server === 'object' && !Array.isArray(server) ? server : {};
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(synced)) {
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+
 function syncedSubset(s: AppSettings): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const k of [...SYNCED_KEYS, ...SYNCED_EXTRA]) out[k] = s[k];
@@ -343,10 +363,20 @@ export async function pushSettingsToServer(): Promise<void> {
   const s = getSettings();
   if (!s.syncSettings) return;
   try {
+    // Keep keys this version doesn't know about (written by a newer version or
+    // by hand), so saving from one device never drops another's settings.
+    let server: unknown = null;
+    try {
+      const res = await fetch(SETTINGS_ENDPOINT);
+      if (res.ok && res.status !== 204) server = await res.json();
+    } catch {
+      /* fall back to what this device last saw */
+    }
+    if (server && typeof server === 'object') serverSettingsSeen = server as Record<string, unknown>;
     await fetch(SETTINGS_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(syncedSubset(s)),
+      body: JSON.stringify(mergeSettingsForPush(serverSettingsSeen, syncedSubset(s))),
     });
   } catch {
     /* sync is best-effort */
@@ -366,6 +396,7 @@ export async function hydrateSettingsFromServer(): Promise<boolean> {
     if (!res.ok || res.status === 204) return false;
     const data = (await res.json()) as Record<string, unknown>;
     if (!data || typeof data !== 'object') return false;
+    serverSettingsSeen = data;
     const patch: Partial<AppSettings> = {};
     let any = false;
     for (const k of [...SYNCED_KEYS, ...SYNCED_EXTRA]) {
