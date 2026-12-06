@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.6.0
+
+- **New: opt-in Threat Map animation.** Turn on **Animation** in the Threat Map
+  tile settings to get pulsing dots on each source and animated attack lines
+  arcing from each source to your home. It is **off by default**: new tiles
+  start with it off and existing tiles stay static until you turn it on.
+- **Home location** comes from Home Assistant at runtime (`zone.home`, else the
+  core config latitude/longitude). It is never stored in the layout. Optional
+  **Home latitude / Home longitude** fields in the tile settings override it
+  (both must be valid). A home path on the sensor still works and wins over
+  Home Assistant's home. With no home location, only the pulsing dots are shown.
+- **Reduced motion is honored:** when the device asks for reduced motion, the
+  map stays static even with Animation on.
+- Built for wall tablets and Raspberry Pi 4: pure CSS/SVG keyframes, no
+  JavaScript timers, no new dependencies and no external requests. At most 12
+  attack lines (one per source location, first rows of the list) and 50
+  pulsing dots. Keys are stable, so data updates don't restart running
+  animations, and animations pause while the tab is hidden.
+- IP masking, hide when empty, NOC page tiles and token stripping on layout
+  export are unchanged. The new settings hold no secrets.
+
 ## 2.5.0
 
 - **New: regular tiles on network-monitor (NOC) pages.** Tiles saved on a NOC

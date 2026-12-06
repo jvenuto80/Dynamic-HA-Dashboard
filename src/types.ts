@@ -97,6 +97,14 @@ export interface ThreatMapConfig {
   hideWhenEmpty?: boolean;
   /** Cap on rows considered (sliced before painting). Default 50. */
   maxPoints?: number;
+  /** Pulsing dots + attack lines to home. Opt-in: only `true` enables it, and
+   *  prefers-reduced-motion always wins. */
+  animate?: boolean;
+  /** Optional home override (degrees). Both must be valid to apply; otherwise
+   *  home comes from the sensor's home path or, when animating, from Home
+   *  Assistant's zone.home / core config at runtime (never stored). */
+  homeLat?: number;
+  homeLon?: number;
 }
 
 export interface MediaTileConfig {

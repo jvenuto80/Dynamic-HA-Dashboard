@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  arcControlPoint,
+  arcPath,
+  haHomeLocation,
   maskIp,
   newThreatMapConfig,
+  parseCoord,
   parseThreatMap,
   project,
   resolveThreatMapConfig,
+  resolveThreatMapHome,
+  resolveThreatMapMotion,
+  selectThreatLines,
   shouldHideThreatMap,
+  THREAT_MAP_MAX_LINES,
+  threatPointKeys,
+  toSvgPoint,
   type EntityLike,
 } from './threatMap';
 import { countryCentroid } from './countryCentroids';
@@ -228,5 +238,152 @@ describe('layout export redaction', () => {
     expect(json).toContain(ENTITY_ID);
     // The input layout is untouched (the on-disk copy keeps working).
     expect(JSON.stringify(views)).toContain('demo-api-token-value');
+  });
+});
+
+// Obviously fake coordinates only (0,0 / 10,20 / -10,-20).
+describe('animation settings', () => {
+  it('is off for new tiles and for existing tiles without the key', () => {
+    expect(resolveThreatMapConfig(newThreatMapConfig()).animate).toBe(false);
+    expect(resolveThreatMapConfig({ entity_id: ENTITY_ID }).animate).toBe(false);
+    expect(resolveThreatMapConfig(undefined).animate).toBe(false);
+    expect(resolveThreatMapConfig({ animate: 'yes' as never }).animate).toBe(false);
+    expect(resolveThreatMapConfig({ animate: true }).animate).toBe(true);
+  });
+
+  it('never animates under prefers-reduced-motion, even when enabled', () => {
+    expect(resolveThreatMapMotion({ entity_id: ENTITY_ID }, false)).toEqual({ pulse: false, lines: false });
+    expect(resolveThreatMapMotion({ animate: true }, false)).toEqual({ pulse: true, lines: true });
+    expect(resolveThreatMapMotion({ animate: true }, true)).toEqual({ pulse: false, lines: false });
+  });
+
+  it('applies a home override only when both coordinates are valid', () => {
+    expect(resolveThreatMapConfig({ homeLat: 10, homeLon: 20 })).toMatchObject({ homeLat: 10, homeLon: 20 });
+    for (const bad of [{ homeLat: 10 }, { homeLat: 91, homeLon: 0 }, { homeLat: 0, homeLon: -181 }, { homeLat: NaN, homeLon: 0 }]) {
+      const r = resolveThreatMapConfig(bad);
+      expect(r.homeLat).toBeUndefined();
+      expect(r.homeLon).toBeUndefined();
+    }
+  });
+
+  it('parses coordinate input, rejecting blanks, partial input and out-of-range values', () => {
+    expect(parseCoord('10.5', 90)).toBe(10.5);
+    expect(parseCoord('-20', 180)).toBe(-20);
+    expect(parseCoord('', 90)).toBeUndefined();
+    expect(parseCoord('-', 90)).toBeUndefined();
+    expect(parseCoord('95', 90)).toBeUndefined();
+  });
+
+  it('adds no secret-looking keys, and export keeps the animation settings', () => {
+    const tm: ThreatMapConfig = { entity_id: ENTITY_ID, animate: true, homeLat: 10, homeLon: 20 };
+    const views: DashView[] = [
+      { id: 'v', name: 'V', icon: 'mdi-earth', sections: [], rows: [{ columns: [{ entities: [{ entity_id: 'glance.threat_map', threatMap: tm }] }] }] } as never,
+    ];
+    const json = JSON.stringify(redactSecrets(syncSections(views)));
+    expect(json).toContain('"animate":true');
+    expect(json).toContain('"homeLat":10');
+    expect(Object.keys(tm).some((k) => /token|secret|password|key/i.test(k))).toBe(false);
+  });
+});
+
+describe('home location', () => {
+  const sensorHome = { lat: -10, lon: -20, ...project(-10, -20) };
+
+  it('prefers the tile override, then the sensor home, then Home Assistant', () => {
+    const ha = { lat: 0, lon: 0 };
+    expect(resolveThreatMapHome({ homeLat: 10, homeLon: 20 }, sensorHome, ha)).toMatchObject({ lat: 10, lon: 20 });
+    expect(resolveThreatMapHome({}, sensorHome, ha)).toMatchObject({ lat: -10, lon: -20 });
+    expect(resolveThreatMapHome({}, undefined, ha)).toEqual({ lat: 0, lon: 0, x: 0.5, y: 0.5 });
+    expect(resolveThreatMapHome({}, undefined, undefined)).toBeUndefined();
+  });
+
+  it("reads Home Assistant's zone.home first, then the core config", () => {
+    const zone = { attributes: { latitude: 10, longitude: 20 } };
+    expect(haHomeLocation(zone, { latitude: 0, longitude: 0 })).toEqual({ lat: 10, lon: 20 });
+    expect(haHomeLocation(undefined, { latitude: 0, longitude: 0 })).toEqual({ lat: 0, lon: 0 });
+    expect(haHomeLocation({ attributes: {} }, {})).toBeUndefined();
+    expect(haHomeLocation(undefined, null)).toBeUndefined();
+  });
+});
+
+describe('arc geometry', () => {
+  it('bows the control point north of the chord midpoint by bend x chord length', () => {
+    // Horizontal chord, length 100: midpoint (60, 80), lifted 25 units.
+    expect(arcControlPoint({ x: 10, y: 80 }, { x: 110, y: 80 })).toEqual({ x: 60, y: 55 });
+    // Direction doesn't matter: still bows north.
+    expect(arcControlPoint({ x: 110, y: 80 }, { x: 10, y: 80 })).toEqual({ x: 60, y: 55 });
+    const c = arcControlPoint({ x: 10, y: 100 }, { x: 110, y: 60 }, 0.3);
+    expect(c.y).toBeLessThan(80);
+  });
+
+  it('keeps the control point inside the visible map strip', () => {
+    const c = arcControlPoint({ x: 0, y: 20 }, { x: 360, y: 20 });
+    expect(c.y).toBeGreaterThanOrEqual(8);
+  });
+
+  it('builds a quadratic path string from source to home', () => {
+    expect(arcPath({ x: 10, y: 80 }, { x: 110, y: 80 })).toBe('M10 80 Q60 55 110 80');
+    expect(arcPath({ x: 1.234, y: 20 }, { x: 101.234, y: 20.005 }, 0)).toBe('M1.23 20 Q51.23 20 101.23 20.01');
+  });
+
+  it('returns null when source and home coincide or are not finite', () => {
+    expect(arcPath({ x: 10, y: 20 }, { x: 10.1, y: 20.1 })).toBeNull();
+    expect(arcPath({ x: NaN, y: 20 }, { x: 100, y: 20 })).toBeNull();
+  });
+});
+
+describe('attack line selection', () => {
+  const pt = (lat: number, lon: number) => project(lat, lon);
+  const home = pt(0, 0);
+
+  it('draws no lines without a home location', () => {
+    expect(selectThreatLines([pt(10, 20)], undefined)).toEqual([]);
+    const d = parseThreatMap(sensor({ threats: [{ ip: '203.0.113.1', lat: 10, lon: 20 }] }), cfg);
+    const noHome = resolveThreatMapHome(cfg, d.home, undefined);
+    expect(selectThreatLines(d.points, noHome)).toEqual([]);
+  });
+
+  it(`caps lines at ${THREAT_MAP_MAX_LINES}, taking the first (most recent) rows`, () => {
+    const points = Array.from({ length: 30 }, (_, i) => pt(-20 + i, 20 + i * 2));
+    const lines = selectThreatLines(points, home);
+    expect(lines).toHaveLength(THREAT_MAP_MAX_LINES);
+    const first = toSvgPoint(points[0]);
+    const r = (n: number) => Math.round(n * 100) / 100;
+    expect(lines[0].d.startsWith(`M${r(first.x)} ${r(first.y)} `)).toBe(true);
+    expect(selectThreatLines(points, home, 3)).toHaveLength(3);
+  });
+
+  it('draws one line per source location and skips sources at home', () => {
+    const lines = selectThreatLines([pt(10, 20), pt(10, 20), pt(0, 0), pt(-10, -20)], home);
+    expect(lines).toHaveLength(2);
+    expect(new Set(lines.map((l) => l.key)).size).toBe(2);
+    for (const l of lines) {
+      expect(l.d.endsWith(' 180 90')).toBe(true);
+      expect(l.phase).toBeGreaterThanOrEqual(0);
+      expect(l.phase).toBeLessThan(1);
+    }
+  });
+
+  it('keeps line keys and phases stable across data updates', () => {
+    const a = selectThreatLines([pt(10, 20)], home);
+    const b = selectThreatLines([pt(-10, -20), pt(10, 20)], home);
+    expect(b[1]).toEqual(a[0]);
+  });
+});
+
+describe('point keys', () => {
+  it('are content-based, so prepending a row keeps existing keys', () => {
+    const p1 = { ip: '203.0.113.1', ...project(10, 20) };
+    const p2 = { ip: '198.51.100.2', ...project(-10, -20) };
+    const before = threatPointKeys([p1]);
+    const after = threatPointKeys([p2, p1]);
+    expect(after[1]).toBe(before[0]);
+    expect(after[0]).not.toBe(after[1]);
+  });
+
+  it('disambiguates duplicate rows', () => {
+    const p = { ip: '203.0.113.x', ...project(10, 20) };
+    const keys = threatPointKeys([p, p, p]);
+    expect(new Set(keys).size).toBe(3);
   });
 });

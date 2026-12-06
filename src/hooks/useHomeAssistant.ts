@@ -10,6 +10,7 @@ import {
 } from 'home-assistant-js-websocket';
 import { HA_URL, HA_TOKEN } from '../config';
 import { pingAlive, RESYNC_FLUSH_MS, STALE_AFTER_MS } from '../lib/connectionHealth';
+import { parseLatLon, type LatLon } from '../lib/threatMap';
 
 // Module-level mirror of the WebSocket connection state, so leaf hooks (e.g.
 // useCameraFeed) can gate work on connectivity without prop-drilling. Changes
@@ -112,6 +113,27 @@ export function useHaTempUnit(): string {
   return unit || '°C';
 }
 
+// Module-level mirror of the HA core config's home latitude/longitude, same
+// idiom as haTempUnit. Runtime only: never written to the layout or settings.
+let haHome: LatLon | undefined;
+function broadcastHaHome(value: LatLon | undefined) {
+  if (haHome?.lat === value?.lat && haHome?.lon === value?.lon) return;
+  haHome = value;
+  window.dispatchEvent(new CustomEvent('ha:home', { detail: value }));
+}
+
+/** The HA server's configured home location; undefined until the config arrives. */
+export function useHaHomeLocation(): LatLon | undefined {
+  const [home, setHome] = useState(haHome);
+  useEffect(() => {
+    const onHome = (e: Event) => setHome((e as CustomEvent<LatLon | undefined>).detail);
+    window.addEventListener('ha:home', onHome);
+    setHome(haHome);
+    return () => window.removeEventListener('ha:home', onHome);
+  }, []);
+  return home;
+}
+
 export function useHomeAssistant() {
   const [entities, setEntities] = useState<HassEntities>({});
   const [connected, setConnected] = useState(false);
@@ -166,7 +188,9 @@ export function useHomeAssistant() {
         });
 
         subscribeConfig(conn, (config) => {
-          if (!cancelled) broadcastTempUnit(config.unit_system?.temperature ?? '');
+          if (cancelled) return;
+          broadcastTempUnit(config.unit_system?.temperature ?? '');
+          broadcastHaHome(parseLatLon(config));
         });
       } catch (err) {
         if (!cancelled) {

@@ -7,13 +7,17 @@ import { DetailPanel } from './DetailPanel';
 import { isRoomTile, makeRoomTile, roomAreaId, roomDeviceDomains, roomShow, ROOM_DEVICE_DOMAINS } from '../lib/roomTile';
 import { entitySummary } from '../lib/entityInfo';
 import {
+  haHomeLocation,
+  parseCoord,
   parseThreatMap,
   resolveThreatMapConfig,
+  resolveThreatMapHome,
   THREAT_MAP_DEFAULTS,
   THREAT_MAP_MAX_POINTS_LIMIT,
   THREAT_MAP_TILE_ID,
 } from '../lib/threatMap';
 import type { ThreatMapConfig } from '../types';
+import { useHaHomeLocation } from '../hooks/useHomeAssistant';
 
 const SIZES: TileSize[] = ['1x1', '2x1', '1x2', '2x2'];
 const ROOM_SIZES: TileSize[] = ['2x1', '2x2'];
@@ -757,7 +761,7 @@ function DraftField({
   );
 }
 
-/** Threat map tile settings: source sensor, field mapping, masking, hiding. */
+/** Threat map tile settings: source sensor, field mapping, masking, hiding, animation. */
 function ThreatMapFields({
   re,
   entities,
@@ -773,6 +777,8 @@ function ThreatMapFields({
   const cfg = resolveThreatMapConfig(re.threatMap);
   const source = cfg.entity_id ? entities[cfg.entity_id] : undefined;
   const data = parseThreatMap(source, re.threatMap);
+  const haConfigHome = useHaHomeLocation();
+  const hasHome = !!resolveThreatMapHome(cfg, data.home, haHomeLocation(entities['zone.home'], haConfigHome));
   const D = THREAT_MAP_DEFAULTS;
   const textField = (key: 'listPath' | 'ipField' | 'countryField' | 'latField' | 'lonField' | 'homePath', label: string) => (
     <DraftField
@@ -864,6 +870,37 @@ function ThreatMapFields({
           <span className="ts-switch-knob" />
         </button>
       </label>
+
+      <label className="ts-toggle-field">
+        <div className="ts-toggle-text">
+          <span>{t('tm_animate')}</span>
+          <small>{t('tm_animate_desc')}</small>
+        </div>
+        <button
+          className={`ts-switch ${cfg.animate ? 'on' : ''}`}
+          role="switch"
+          aria-checked={cfg.animate}
+          onClick={() => onChange({ animate: !cfg.animate })}
+        >
+          <span className="ts-switch-knob" />
+        </button>
+      </label>
+
+      <DraftField
+        label={t('tm_home_lat')}
+        type="number"
+        value={re.threatMap?.homeLat}
+        placeholder={t('tm_home_from_ha')}
+        onCommit={(v) => onChange({ homeLat: parseCoord(v, 90) })}
+      />
+      <DraftField
+        label={t('tm_home_lon')}
+        type="number"
+        value={re.threatMap?.homeLon}
+        placeholder={t('tm_home_from_ha')}
+        onCommit={(v) => onChange({ homeLon: parseCoord(v, 180) })}
+      />
+      <small className="ts-hint">{t(hasHome ? 'tm_home_override_hint' : 'tm_no_home')}</small>
 
       <small className="ts-hint">{t('tm_coarse_hint')}</small>
     </>

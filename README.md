@@ -172,6 +172,20 @@ stored on the tile in your layout.
   listed as text under the map instead of being guessed.
 - The map is an inline SVG drawn in the browser. **No external requests**: no
   map tiles, CDNs, fonts or images. Tap the tile for a list of the points.
+- **Animation** (off by default, opt-in per tile) adds pulsing dots on each
+  source and animated attack lines arcing from each source to your home. It is
+  pure CSS/SVG (no timers, no extra requests), draws at most 12 lines (one per
+  source location, taken from the first rows of the list) and 50 pulsing dots,
+  and pauses while the tab is hidden. Existing tiles stay static until you turn
+  it on.
+- **Home location** for the lines: the tile's **Home latitude / Home longitude**
+  override if both are set, else the sensor's home path, else Home Assistant's
+  home (`zone.home`, or the latitude/longitude in its core config), read at
+  runtime and never saved in the layout. With no home location, only the
+  pulsing dots are shown, no lines. Note that an override is saved on the tile,
+  so it is included in a layout export.
+- **Reduced motion:** if the device or browser asks for reduced motion
+  (`prefers-reduced-motion`), the map stays static even with Animation on.
 
 ## Tiles on network-monitor pages
 
