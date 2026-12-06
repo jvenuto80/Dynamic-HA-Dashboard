@@ -6503,7 +6503,7 @@ button.noc-port:hover { transform: translateY(-1px); }
   color: var(--text-muted);
 }
 
-/* Threat map tile (opt-in, inline SVG, static) */
+/* Threat map tile (opt-in, inline SVG; static unless its Animation toggle is on) */
 .threat-map-tile {
   gap: 4px;
 }
@@ -6568,6 +6568,65 @@ button.noc-port:hover { transform: translateY(-1px); }
   fill: var(--accent-green);
   stroke: var(--bg-primary);
   stroke-width: 0.8;
+}
+
+/* Opt-in animation: CSS keyframes only (no JS timers). Elements keep stable
+   keys, so data updates don't restart running cycles. */
+.tm-pulse {
+  fill: none;
+  stroke: var(--accent-red);
+  stroke-width: 1;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tm-pulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes tm-pulse {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+.tm-lines path {
+  fill: none;
+  stroke: var(--accent-red);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.tm-line-base {
+  stroke-width: 0.5;
+  stroke-opacity: 0.18;
+}
+
+/* pathLength=1: a short dash travels from the source to home each cycle. */
+.tm-line {
+  stroke-width: 1.2;
+  stroke-opacity: 0.9;
+  stroke-dasharray: 0.18 1.2;
+  stroke-dashoffset: 0.18;
+  animation: tm-line 3.2s linear infinite;
+}
+
+@keyframes tm-line {
+  from { stroke-dashoffset: 0.18; }
+  to { stroke-dashoffset: -1; }
+}
+
+.tm-paused .tm-pulse,
+.tm-paused .tm-line {
+  animation-play-state: paused;
+}
+
+/* JS already skips animation under reduced motion; this covers any gap. */
+@media (prefers-reduced-motion: reduce) {
+  .tm-pulse,
+  .tm-line,
+  .tm-line-base {
+    animation: none;
+    display: none;
+  }
 }
 
 .tm-fallback {
