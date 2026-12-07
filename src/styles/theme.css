@@ -887,6 +887,18 @@ body::after {
   padding-left: 20px;
 }
 
+/* A column whose tiles all render nothing (e.g. a hide-when-empty Voice Timers
+   or Threat Map tile with nothing to show) drops its heading too, and a row
+   made only of such columns disappears. Collapsed sections have no
+   .tile-grid, so they are unaffected; edit mode uses different markup. */
+.view-rows .row-column:has(> .tile-grid:empty) {
+  display: none;
+}
+
+.view-rows .view-row:not(:has(.row-column:not(:has(> .tile-grid:empty)))) {
+  display: none;
+}
+
 .column-title {
   margin: 0;
   font-size: 13px;
@@ -6681,6 +6693,212 @@ button.noc-port:hover { transform: translateY(-1px); }
 .tm-more {
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* Voice timers tile (opt-in; read-only live countdowns from timer_list) */
+.voice-timers-tile {
+  gap: 4px;
+  cursor: default;
+}
+
+.vt-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.vt-icon {
+  color: var(--accent-primary);
+  font-size: 16px;
+}
+
+.vt-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vt-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.vt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.vt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 3px;
+  min-width: 0;
+}
+
+.vt-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.vt-label {
+  flex-shrink: 0;
+  max-width: 50%;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vt-name {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vt-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vt-countdown {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.vt-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-glass);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.vt-badge-finished {
+  color: var(--accent-green);
+  border-color: color-mix(in srgb, var(--accent-green) 45%, transparent);
+}
+
+.vt-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+/* Updated once a second via transform; no transition (see motion block below). */
+.vt-bar-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--accent-primary);
+}
+
+.vt-paused .vt-countdown,
+.vt-cancelled .vt-countdown {
+  color: var(--text-muted);
+}
+
+.vt-paused .vt-bar-fill {
+  background: var(--text-muted);
+}
+
+.vt-finished .vt-countdown {
+  color: var(--accent-green);
+}
+
+.vt-finished .vt-bar-fill {
+  background: var(--accent-green);
+}
+
+.vt-cancelled .vt-bar-fill {
+  background: var(--text-muted);
+  opacity: 0.5;
+}
+
+/* A single timer on a 2x1 tile gets a stacked label and a bigger countdown. */
+.vt-solo .vt-text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.vt-solo .vt-label {
+  max-width: 100%;
+}
+
+.vt-solo .vt-name {
+  font-size: 13.5px;
+}
+
+.vt-solo .vt-countdown {
+  font-size: 28px;
+}
+
+.vt-more {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.vt-source-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.vt-source-row .ts-chip {
+  align-self: flex-start;
+}
+
+/* Motion only when allowed: a smooth bar and a gentle pulse on "Done". */
+@media (prefers-reduced-motion: no-preference) {
+  .vt-bar-fill {
+    transition: transform 1s linear;
+  }
+
+  .vt-finished .vt-countdown,
+  .vt-finished .vt-badge {
+    animation: vt-done-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes vt-done-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 /* Room Summary tile (#48) */

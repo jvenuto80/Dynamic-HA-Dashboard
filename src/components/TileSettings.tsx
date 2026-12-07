@@ -16,8 +16,17 @@ import {
   THREAT_MAP_MAX_POINTS_LIMIT,
   THREAT_MAP_TILE_ID,
 } from '../lib/threatMap';
-import type { ThreatMapConfig } from '../types';
+import type { ThreatMapConfig, VoiceTimersConfig } from '../types';
 import { useHaHomeLocation } from '../hooks/useHomeAssistant';
+import {
+  parseFinishedVisibleSec,
+  resolveVoiceTimersConfig,
+  sourceLabel,
+  TIMER_LIST_DOMAIN,
+  VOICE_TIMERS_DEFAULTS,
+  VOICE_TIMERS_TILE_ID,
+} from '../lib/voiceTimers';
+import { useTimerListUnsupported } from '../hooks/useVoiceTimers';
 
 const SIZES: TileSize[] = ['1x1', '2x1', '1x2', '2x2'];
 const ROOM_SIZES: TileSize[] = ['2x1', '2x2'];
@@ -68,6 +77,8 @@ interface Props {
   areas?: AreaRegistryEntry[];
   /** Room tiles: every entity in the tile's area (before excludes). */
   roomEntityIds?: string[];
+  /** Area name of an entity (voice timers default source labels). */
+  getEntityAreaName?: (entityId: string) => string | undefined;
   onChange: (patch: Partial<RoomEntity>) => void;
   onRemove: () => void;
   onClose: () => void;
@@ -76,9 +87,9 @@ interface Props {
 }
 
 /** Per-tile settings popover: name, icon, size, camera, linked entities, quick actions. */
-export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onChange, onRemove, onClose, callHA, getHistory }: Props) {
+export function TileSettings({ re, entities, areas = [], roomEntityIds = [], getEntityAreaName, onChange, onRemove, onClose, callHA, getHistory }: Props) {
   const { t } = useTranslation();
-  const [sub, setSub] = useState<'camera' | 'link' | 'artwork' | 'exclude' | 'threat' | null>(null);
+  const [sub, setSub] = useState<'camera' | 'link' | 'artwork' | 'exclude' | 'threat' | 'voice' | null>(null);
   const [flyoutOpen, setFlyoutOpen] = useState(false);
   // Local mirror for free-text fields so the caret doesn't jump to the end while
   // typing (the layout state round-trips asynchronously through the parent).
@@ -86,7 +97,8 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
   const [iconDraft, setIconDraft] = useState(re.icon ?? '');
   const room = isRoomTile(re.entity_id);
   const threat = re.entity_id === THREAT_MAP_TILE_ID;
-  const wide = room || threat;
+  const voice = re.entity_id === VOICE_TIMERS_TILE_ID;
+  const wide = room || threat || voice;
   const show = roomShow(re);
   const sizeOptions = wide ? ROOM_SIZES : SIZES;
   const excluded = re.exclude ?? [];
@@ -124,7 +136,9 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
     ? areas.find((a) => a.area_id === roomAreaId(re))?.name || re.entity_id
     : threat
       ? t('tm_label')
-      : (entity?.attributes.friendly_name as string) || re.entity_id;
+      : voice
+        ? t('vt_label')
+        : (entity?.attributes.friendly_name as string) || re.entity_id;
   const links = re.links ?? [];
   const actions = re.actions ?? [];
 
@@ -386,7 +400,17 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
             />
           )}
 
-          {!room && !threat && (
+          {voice && (
+            <VoiceTimersFields
+              re={re}
+              entities={entities}
+              getEntityAreaName={getEntityAreaName}
+              onChange={(patch) => onChange({ voiceTimers: { ...re.voiceTimers, ...patch } })}
+              onPickSource={() => setSub('voice')}
+            />
+          )}
+
+          {!room && !threat && !voice && (
           <>
           {/* Slide to dim (lights only) — on by default */}
           {re.entity_id.split('.')[0] === 'light' && (
@@ -691,6 +715,19 @@ export function TileSettings({ re, entities, areas = [], roomEntityIds = [], onC
           onPick={(id) => { onChange({ threatMap: { ...re.threatMap, entity_id: id } }); setSub(null); }}
         />
       )}
+      {sub === 'voice' && (
+        <EntityPicker
+          entities={entities}
+          existing={new Set((re.voiceTimers?.sources ?? []).map((s) => s.entity_id))}
+          domainFilter={[TIMER_LIST_DOMAIN]}
+          title={t('vt_pick')}
+          onClose={() => setSub(null)}
+          onPick={(id) => {
+            onChange({ voiceTimers: { ...re.voiceTimers, sources: [...(re.voiceTimers?.sources ?? []), { entity_id: id }] } });
+            setSub(null);
+          }}
+        />
+      )}
       {sub === 'artwork' && (
         <EntityPicker
           entities={entities}
@@ -903,6 +940,101 @@ function ThreatMapFields({
       <small className="ts-hint">{t(hasHome ? 'tm_home_override_hint' : 'tm_no_home')}</small>
 
       <small className="ts-hint">{t('tm_coarse_hint')}</small>
+    </>
+  );
+}
+
+/** Voice timers tile settings: timer_list sources (with optional labels) and display options. */
+function VoiceTimersFields({
+  re,
+  entities,
+  getEntityAreaName,
+  onChange,
+  onPickSource,
+}: {
+  re: RoomEntity;
+  entities: HassEntities;
+  getEntityAreaName?: (entityId: string) => string | undefined;
+  onChange: (patch: Partial<VoiceTimersConfig>) => void;
+  onPickSource: () => void;
+}) {
+  const { t } = useTranslation();
+  const cfg = resolveVoiceTimersConfig(re.voiceTimers);
+  const unsupported = useTimerListUnsupported();
+  const sources = re.voiceTimers?.sources ?? [];
+  const anyTimerLists = Object.keys(entities).some((id) => id.startsWith(`${TIMER_LIST_DOMAIN}.`));
+  const toggle = (key: 'hideWhenEmpty' | 'showCancelled', label: string, desc: string) => (
+    <label className="ts-toggle-field">
+      <div className="ts-toggle-text">
+        <span>{label}</span>
+        <small>{desc}</small>
+      </div>
+      <button
+        className={`ts-switch ${cfg[key] ? 'on' : ''}`}
+        role="switch"
+        aria-checked={cfg[key]}
+        onClick={() => onChange({ [key]: !cfg[key] })}
+      >
+        <span className="ts-switch-knob" />
+      </button>
+    </label>
+  );
+
+  return (
+    <>
+      <div className="ts-field">
+        <span>{t('vt_sources_label')}</span>
+        {sources.map((s) => {
+          const fallback = sourceLabel(
+            { entity_id: s.entity_id },
+            getEntityAreaName?.(s.entity_id),
+            entities[s.entity_id]?.attributes.friendly_name,
+          );
+          return (
+            <div key={s.entity_id} className="vt-source-row">
+              <span className="ts-chip" title={s.entity_id}>
+                {(entities[s.entity_id]?.attributes.friendly_name as string) || s.entity_id}
+                <button
+                  onClick={() => onChange({ sources: sources.filter((x) => x.entity_id !== s.entity_id) })}
+                  title={t('vt_remove_source')}
+                >
+                  <span className="mdi mdi-close" />
+                </button>
+              </span>
+              <DraftField
+                label={t('vt_source_label')}
+                value={s.label}
+                placeholder={fallback}
+                onCommit={(v) =>
+                  onChange({
+                    sources: sources.map((x) =>
+                      x.entity_id === s.entity_id ? { entity_id: x.entity_id, ...(v ? { label: v } : {}) } : x,
+                    ),
+                  })
+                }
+              />
+            </div>
+          );
+        })}
+        <div className="ts-chip-row">
+          <button className="ts-add" onClick={onPickSource}>
+            <span className="mdi mdi-timer-plus-outline" /> {t('vt_pick')}
+          </button>
+        </div>
+        <small className="ts-hint">
+          {unsupported ? t('vt_unsupported') : anyTimerLists ? t('vt_sources_hint') : t('vt_no_timer_lists')}
+        </small>
+      </div>
+
+      {toggle('hideWhenEmpty', t('vt_hide_empty'), t('vt_hide_empty_desc'))}
+      {toggle('showCancelled', t('vt_show_cancelled'), t('vt_show_cancelled_desc'))}
+      <DraftField
+        label={t('vt_finished_visible')}
+        type="number"
+        value={re.voiceTimers?.finishedVisibleSec}
+        placeholder={String(VOICE_TIMERS_DEFAULTS.finishedVisibleSec)}
+        onCommit={(v) => onChange({ finishedVisibleSec: parseFinishedVisibleSec(v) })}
+      />
     </>
   );
 }

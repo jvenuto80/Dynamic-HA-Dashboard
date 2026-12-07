@@ -79,6 +79,7 @@ sidebar gives way to **swipe navigation** and **pull-to-refresh**.
 - 🌍 **Seven languages** — English, Russian, German, French, Polish, Dutch & Spanish; switch in **Settings → Appearance → Interface language**, remembered per device.
 - 👥 **Zero-config people & weather** — `person.*` and `weather.*` entities are auto-discovered.
 - 🗺️ **Threat map tile** (opt-in) — plot IPs from any sensor's list attribute on an inline world map, with IP masking. → [Threat map tile](#threat-map-tile)
+- ⏲️ **Voice timers tile** (opt-in) — live countdowns for timers set on your Home Assistant voice satellites; hides when none are running. → [Voice timers tile](#voice-timers-tile)
 - 💾 **Backup & restore** — export your whole dashboard to a portable JSON file; API tokens are stripped. → [Backup & Restore](https://github.com/jvenuto80/Dynamic-HA-Dashboard/wiki/Layout-Backup-and-Restore)
 - 📱 **Responsive + kiosk-ready** — wall display to phone, with **swipe navigation**, **pull-to-refresh**, and Fully Kiosk support.
 - 🏠 **Runs as a Home Assistant app** — Supervisor-managed, served in the sidebar via Ingress.
@@ -186,6 +187,53 @@ stored on the tile in your layout.
   so it is included in a layout export.
 - **Reduced motion:** if the device or browser asks for reduced motion
   (`prefers-reduced-motion`), the map stays static even with Animation on.
+
+## Voice timers tile
+
+An opt-in tile with live countdowns for timers you start by voice ("set a 10
+minute pasta timer") on Home Assistant voice satellites. It needs Home Assistant
+**2026.12 or newer**, where each satellite exposes a `timer_list` entity (its
+state is the number of running timers). On older versions the tile stays hidden
+and edit mode shows a short hint.
+
+**Add it** in edit mode: **+ Add tile → Voice Timers**. Its settings open right
+away. Use **Add timer list** to pick one or more `timer_list` entities. Each
+source can have an optional **speaker / room label**; the default is the
+entity's area, then its friendly name. Everything is stored on the tile:
+
+```json
+{
+  "entity_id": "glance.voice_timers",
+  "voiceTimers": {
+    "sources": [
+      { "entity_id": "timer_list.demo_kitchen_timers", "label": "Kitchen" },
+      { "entity_id": "timer_list.demo_office_timers" }
+    ],
+    "hideWhenEmpty": true,
+    "finishedVisibleSec": 300,
+    "showCancelled": false
+  }
+}
+```
+
+- Each row shows the label, the timer name (or "10 min timer"), a big countdown
+  and a slim progress bar. Active timers come first (soonest first), then
+  paused (frozen, with a **Paused** badge), then finished ones (**Done**, most
+  recent first).
+- **Show finished timers for** (seconds, default `300`, `0` = never) controls
+  how long a finished timer stays. **Show cancelled timers** is off by default.
+- **Hide when empty** (on by default) makes the tile take no space when no timer
+  is shown. Edit mode always shows it, with the number of sources.
+- Default size is 2×1; with more than two timers it grows to two rows and adds
+  a "+N more" line when they don't fit. Set a size in the tile settings to pin
+  it.
+- Updates are pushed by Home Assistant (`timer_list/item/subscribe`) over the
+  existing connection. Countdowns run in the browser on one shared 1-second
+  ticker, only while a timer is counting down. After a reconnect each list is
+  replaced by a fresh snapshot; an unavailable satellite shows nothing and is
+  retried when it comes back.
+- Honors `prefers-reduced-motion`: no progress-bar transitions and no pulse on
+  finished timers. The tile is read-only (no pause/cancel buttons).
 
 ## Tiles on network-monitor pages
 

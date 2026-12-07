@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Connection, HassEntities, HassEntity } from 'home-assistant-js-websocket';
 import { fetchAreaRegistries, REGISTRY_UPDATE_EVENTS } from '../lib/areaRegistry';
-import { buildRoomSummary, entitiesInArea } from '../lib/roomSummary';
+import { buildRoomSummary, entitiesInArea, entityAreaName } from '../lib/roomSummary';
 import type {
   AreaRegistryEntry,
   DeviceRegistryEntry,
@@ -31,6 +31,8 @@ export interface UseAreaRegistryResult {
   refresh: () => Promise<void>;
   getEntitiesInArea: (areaId: string, exclude?: string[]) => HassEntity[];
   getRoomSummary: (areaId: string, opts?: RoomSummaryOptions) => RoomSummary;
+  /** Area name of an entity (own area, else its device's), if known. */
+  getEntityAreaName: (entityId: string) => string | undefined;
 }
 
 /**
@@ -111,6 +113,11 @@ export function useAreaRegistry(
     [areas, entityReg, devices, states],
   );
 
+  const getEntityAreaName = useCallback(
+    (entityId: string): string | undefined => entityAreaName(entityId, areas, entityReg, devices),
+    [areas, entityReg, devices],
+  );
+
   // Dev-only console probe so reviewers can call:
   //   __glanceRoomSummary('living_room')
   useEffect(() => {
@@ -139,5 +146,6 @@ export function useAreaRegistry(
     refresh,
     getEntitiesInArea,
     getRoomSummary,
+    getEntityAreaName,
   };
 }

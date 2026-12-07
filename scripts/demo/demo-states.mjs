@@ -160,11 +160,43 @@ export function demoStates() {
   add('sensor.demo_blocked_threats', String(threats.length), {
     friendly_name: 'Blocked Threats', icon: 'mdi:shield-alert', threats, home: { lat: 39.8, lon: -98.6 },
   });
+  // Voice satellite timer lists (HA 2026.12 timer_list); state = active timer count.
+  for (const [id, name] of DEMO_TIMER_LISTS) {
+    add(id, String(demoTimers(id).filter((t) => t.status === 'active').length), { friendly_name: name, icon: 'mdi:timer-outline' });
+  }
   for (const c of ['reverse_proxy', 'photo_library', 'media_library', 'home_backup']) {
     add(`binary_sensor.container_${c}`, 'on', { friendly_name: `Container ${c.replace(/_/g, ' ')}`, device_class: 'running' });
   }
 
   return s;
+}
+
+/** Demo voice satellite timer lists: [entity_id, friendly name]. */
+export const DEMO_TIMER_LISTS = [
+  ['timer_list.demo_kitchen_timers', 'Kitchen Satellite Timers'],
+  ['timer_list.demo_office_timers', 'Office Satellite Timers'],
+];
+
+/** Timers for a demo timer_list, relative to now (HA timer_list payload shape). */
+export function demoTimers(entityId) {
+  const t = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  const timer = (o) => ({ name: null, finishes_at: null, paused_remaining: null, ended_at: null, ...o });
+  if (entityId === 'timer_list.demo_kitchen_timers') {
+    return [
+      timer({ timer_id: 'demo-pasta', name: 'pasta', status: 'active', created_duration: 600, total_duration: 600,
+        created_at: iso(t - 180_000), finishes_at: iso(t + 420_000), remaining: 420 }),
+      timer({ timer_id: 'demo-eggs', status: 'finished', created_duration: 300, total_duration: 300,
+        created_at: iso(t - 360_000), ended_at: iso(t - 60_000), remaining: 0 }),
+    ];
+  }
+  if (entityId === 'timer_list.demo_office_timers') {
+    return [
+      timer({ timer_id: 'demo-tea', name: 'tea', status: 'paused', created_duration: 240, total_duration: 240,
+        created_at: iso(t - 600_000), paused_remaining: 95, remaining: 95 }),
+    ];
+  }
+  return null;
 }
 
 export const DEMO_AREAS = [

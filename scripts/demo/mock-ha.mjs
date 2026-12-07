@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
-import { DEMO_AREAS, DEMO_ENTITY_AREAS, DEMO_HA_URL, DEMO_TOKEN, demoStates } from './demo-states.mjs';
+import { DEMO_AREAS, DEMO_ENTITY_AREAS, DEMO_HA_URL, DEMO_TOKEN, demoStates, demoTimers } from './demo-states.mjs';
 import { demoLayout, demoSettings } from './demo-layout.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -191,6 +191,14 @@ export async function installDemoHA(context) {
           return result(id, out);
         }
         case 'recorder/statistics_during_period': return result(id, {});
+        case 'timer_list/item/subscribe':
+        case 'timer_list/item/list': {
+          const timers = demoTimers(m.entity_id);
+          if (!timers) return send({ id, type: 'result', success: false, error: { code: 'not_found', message: 'Entity not found' } });
+          if (type === 'timer_list/item/list') return result(id, { timers });
+          result(id);
+          return send({ id, type: 'event', event: { type: 'timers', timers } });
+        }
         case 'conversation/process':
           return result(id, { conversation_id: 'demo', response: { response_type: 'action_done', language: 'en', speech: { plain: { speech: `It's ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.` } }, data: { targets: [], success: [], failed: [] } } });
         case 'call_service': {

@@ -79,6 +79,19 @@ export function entityIdsInArea(
   return out;
 }
 
+/** Area name for one entity: its own area, else its device's area. */
+export function entityAreaName(
+  entityId: string,
+  areas: AreaRegistryEntry[],
+  entityReg: EntityRegistryEntry[],
+  deviceReg: DeviceRegistryEntry[],
+): string | undefined {
+  const e = entityReg.find((r) => r.entity_id === entityId);
+  if (!e) return undefined;
+  const areaId = e.area_id || (e.device_id ? deviceReg.find((d) => d.id === e.device_id)?.area_id : null);
+  return (areaId && areas.find((a) => a.area_id === areaId)?.name) || undefined;
+}
+
 /** Live HassEntity objects for an area (order follows registry resolution). */
 export function entitiesInArea(
   areaId: string,
