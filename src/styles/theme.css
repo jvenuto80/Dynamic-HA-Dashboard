@@ -887,6 +887,18 @@ body::after {
   padding-left: 20px;
 }
 
+/* A column whose tiles all render nothing (e.g. a hide-when-empty Voice Timers
+   or Threat Map tile with nothing to show) drops its heading too, and a row
+   made only of such columns disappears. Collapsed sections have no
+   .tile-grid, so they are unaffected; edit mode uses different markup. */
+.view-rows .row-column:has(> .tile-grid:empty) {
+  display: none;
+}
+
+.view-rows .view-row:not(:has(.row-column:not(:has(> .tile-grid:empty)))) {
+  display: none;
+}
+
 .column-title {
   margin: 0;
   font-size: 13px;

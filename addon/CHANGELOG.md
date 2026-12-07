@@ -25,6 +25,9 @@
   pulse when the device asks for reduced motion.
 - Read-only (no pause/cancel buttons). The tile stores only entity ids, labels
   and display options; layout export and token stripping are unchanged.
+- **Fix:** a section whose tiles all render nothing (for example a hidden-when-empty
+  Voice Timers or Threat Map tile) no longer leaves an empty heading behind;
+  the section, and a row made only of such sections, now takes no space.
 
 ## 2.6.0
 
