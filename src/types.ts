@@ -74,6 +74,8 @@ export interface RoomEntity {
   collapseSegments?: boolean;
   /** Threat map tile (`glance.threat_map`): source entity + field mapping. */
   threatMap?: ThreatMapConfig;
+  /** Voice timers tile (`glance.voice_timers`): timer_list sources + display options. */
+  voiceTimers?: VoiceTimersConfig;
   type?: 'light' | 'switch' | 'cover' | 'lock' | 'climate' | 'camera' | 'media_player' | 'vacuum' | 'sensor' | 'binary_sensor' | 'scene' | 'script' | 'room';
 }
 
@@ -105,6 +107,26 @@ export interface ThreatMapConfig {
    *  Assistant's zone.home / core config at runtime (never stored). */
   homeLat?: number;
   homeLon?: number;
+}
+
+/** One timer_list entity feeding the voice timers tile. */
+export interface VoiceTimersSource {
+  entity_id: string;
+  /** Speaker / room label; defaults to the entity's area, friendly name, then id. */
+  label?: string;
+}
+
+/** Voice timers tile config (`glance.voice_timers`), stored on the tile in the layout.
+ *  Defaults are resolved in src/lib/voiceTimers.ts. */
+export interface VoiceTimersConfig {
+  /** Home Assistant `timer_list` entities (one per voice satellite). */
+  sources?: VoiceTimersSource[];
+  /** Render nothing (outside edit mode) when no timer is shown. Default true. */
+  hideWhenEmpty?: boolean;
+  /** Seconds a finished timer stays visible as "Done". Default 300; 0 = never. */
+  finishedVisibleSec?: number;
+  /** Also show recently cancelled timers. Default false. */
+  showCancelled?: boolean;
 }
 
 export interface MediaTileConfig {

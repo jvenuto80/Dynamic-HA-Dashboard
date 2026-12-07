@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.7.0
+
+- **New: opt-in Voice Timers tile.** Live countdowns for timers started by
+  voice ("set a 10 minute pasta timer") on your Home Assistant voice
+  satellites. Add it in edit mode with **+ Add tile → Voice Timers**, then pick
+  one or more `timer_list` entities (one per satellite). Requires Home
+  Assistant **2026.12+** (core `timer_list`); on older versions the tile stays
+  hidden and edit mode shows a short hint.
+- Each row shows the speaker/room (defaults to the entity's area; you can set
+  your own label), the timer name (or "10 min timer"), a big countdown and a
+  slim progress bar. Paused timers freeze with a **Paused** badge; finished
+  timers show **Done** for 5 minutes by default (configurable, 0 = never).
+  Cancelled timers are hidden unless you turn on **Show cancelled timers**.
+- **Hides when empty** by default: outside edit mode the tile takes no space
+  when no timer is running. Several timers grow the tile to two rows, with a
+  "+N more" line when they don't fit.
+- Countdowns are computed in the browser from a single shared 1-second ticker
+  that only runs while a timer is counting down. Updates are pushed by Home
+  Assistant over the existing connection; after a reconnect each list is
+  replaced with a fresh snapshot, and unavailable satellites are retried
+  quietly when they come back.
+- **Reduced motion is honored:** no progress-bar transitions and no "Done"
+  pulse when the device asks for reduced motion.
+- Read-only (no pause/cancel buttons). The tile stores only entity ids, labels
+  and display options; layout export and token stripping are unchanged.
+
 ## 2.6.0
 
 - **New: opt-in Threat Map animation.** Turn on **Animation** in the Threat Map

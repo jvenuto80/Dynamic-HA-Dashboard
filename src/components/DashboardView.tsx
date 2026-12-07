@@ -32,6 +32,8 @@ import { isActiveState, entityIcon } from '../lib/entityInfo';
 import { CalendarTile } from './CalendarTile';
 import { ThreatMapEditFace, ThreatMapTile } from './ThreatMapTile';
 import { newThreatMapConfig, THREAT_MAP_TILE_ID } from '../lib/threatMap';
+import { VoiceTimersEditFace, VoiceTimersTile } from './VoiceTimersTile';
+import { newVoiceTimersConfig, VOICE_TIMERS_TILE_ID } from '../lib/voiceTimers';
 import { RoomTile } from './RoomTile';
 import { groupMediaPlayers, pickRepresentative, deviceNameKey, collapseSpeakerGroups, mediaConfigFor as computeMediaConfig, artworkPickerExclusions } from '../lib/mediaDevices';
 import { cameraProxyUrl } from '../hooks/useCameraFeed';
@@ -40,6 +42,18 @@ import { getSettings } from '../settings';
 import { TileSettings } from './TileSettings';
 import { useTranslation } from 'react-i18next';
 import type { AreaRegistryEntry, RoomSummary, RoomSummaryOptions } from '../types';
+
+/** Opt-in special tiles added with explicit defaults; their settings open right away. */
+const CONFIGURED_SPECIALS: Record<string, () => Partial<RoomEntity>> = {
+  [THREAT_MAP_TILE_ID]: () => ({ threatMap: newThreatMapConfig() }),
+  [VOICE_TIMERS_TILE_ID]: () => ({ voiceTimers: newVoiceTimersConfig() }),
+};
+
+/** Translation keys for special tiles whose names are localized. */
+const SPECIAL_LABEL_KEYS: Record<string, string> = {
+  [THREAT_MAP_TILE_ID]: 'tm_label',
+  [VOICE_TIMERS_TILE_ID]: 'vt_label',
+};
 
 /** Subscribe to the "compact sections" preference (live-updated from Settings).
  *  When on, sections flow into a responsive masonry so short sections sit
@@ -232,6 +246,8 @@ interface Props {
   areas?: AreaRegistryEntry[];
   /** Build a room summary for an area (issue #47/#48). */
   getRoomSummary?: (areaId: string, opts?: RoomSummaryOptions) => RoomSummary;
+  /** Area name of an entity (voice timers source labels). */
+  getEntityAreaName?: (entityId: string) => string | undefined;
   /** Open the Room Summary flyout (issue #48). */
   onOpenRoom?: (re: RoomEntity) => void;
 }
@@ -458,6 +474,7 @@ function Tile({
   calendarEvents,
   onOpenCalendar,
   getRoomSummary,
+  getEntityAreaName,
   onOpenRoom,
 }: { re: RoomEntity; enterIndex?: number } & Props) {
   // Room Summary tiles (issue #48).
@@ -509,6 +526,9 @@ function Tile({
     }
     if (re.entity_id === THREAT_MAP_TILE_ID) {
       return <ThreatMapTile re={re} entities={entities} />;
+    }
+    if (re.entity_id === VOICE_TIMERS_TILE_ID) {
+      return <VoiceTimersTile re={re} entities={entities} areaNameOf={getEntityAreaName} />;
     }
     return null;
   }
@@ -1354,13 +1374,14 @@ function EditableView(props: Props) {
               setPicker(null);
               return;
             }
-            if (entityId === THREAT_MAP_TILE_ID) {
-              // Opt-in tile: add with privacy-friendly defaults, then open its
-              // settings straight away so the user can pick a source sensor.
+            const defaults = CONFIGURED_SPECIALS[entityId];
+            if (defaults) {
+              // Opt-in tile: add with explicit defaults, then open its settings
+              // straight away so the user can pick its source(s).
               const ei = rows[picker.ri]?.columns[picker.ci]?.items.length ?? 0;
               layout.addTile(view.id, picker.ri, picker.ci, {
                 entity_id: entityId,
-                threatMap: newThreatMapConfig(),
+                ...defaults(),
               });
               setSettings({ ri: picker.ri, ci: picker.ci, ei });
               setPicker(null);
@@ -1398,6 +1419,7 @@ function EditableView(props: Props) {
             re={re}
             entities={entities}
             areas={props.areas}
+            getEntityAreaName={props.getEntityAreaName}
             roomEntityIds={
               isRoomTile(re.entity_id)
                 ? props.getRoomSummary?.(roomAreaId(re) ?? '').entityIds
@@ -1471,7 +1493,8 @@ function SortableTile({
       roomAreaId(item.re) ||
       item.re.entity_id
     : special
-      ? item.re.name || (item.re.entity_id === THREAT_MAP_TILE_ID ? t('tm_label') : specialDef!.name)
+      ? item.re.name ||
+        (SPECIAL_LABEL_KEYS[item.re.entity_id] ? t(SPECIAL_LABEL_KEYS[item.re.entity_id]) : specialDef!.name)
       : entity
         ? item.re.name || (entity.attributes.friendly_name as string)
         : item.re.entity_id;
@@ -1498,6 +1521,8 @@ function SortableTile({
         </div>
       ) : item.re.entity_id === THREAT_MAP_TILE_ID ? (
         <ThreatMapEditFace re={item.re} entities={entities} name={name} />
+      ) : item.re.entity_id === VOICE_TIMERS_TILE_ID ? (
+        <VoiceTimersEditFace re={item.re} entities={entities} name={name} />
       ) : special ? (
         <div className="tile ma-tile ma-tile-edit">
           <div className="tile-top">
@@ -1663,8 +1688,8 @@ export function EntityPicker({
                 <span className={`mdi ${s.icon} picker-special-icon`} />{' '}
                 {s.id === ROOM_TILE_PICKER_ID
                   ? t('room_tile_label')
-                  : s.id === THREAT_MAP_TILE_ID
-                    ? t('tm_label')
+                  : SPECIAL_LABEL_KEYS[s.id]
+                    ? t(SPECIAL_LABEL_KEYS[s.id])
                     : s.name}
               </span>
               <span className="picker-special-badge">{t('dash_card')}</span>

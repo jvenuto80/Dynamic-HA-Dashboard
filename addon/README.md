@@ -111,6 +111,15 @@ default. Rows without coordinates go to a coarse country centroid. The map is
 inline SVG, so the tile makes no external requests. See the main README for the
 data shape.
 
+### Voice timers tile
+
+An opt-in tile (**+ Add tile → Voice Timers**) with live countdowns for timers
+set by voice on your Home Assistant voice satellites. Pick one or more
+`timer_list` entities (one per satellite) in the tile's settings; each can get
+a speaker/room label (default: the entity's area). Paused timers freeze,
+finished ones show **Done** for 5 minutes by default, and the tile hides itself
+when no timer is running. Needs Home Assistant 2026.12 or newer.
+
 ### Bringing an existing layout over
 
 If you already built a dashboard on another device:

@@ -109,6 +109,8 @@ export const SPECIAL_TILES: Record<string, SpecialTileDef> = {
   'glance.room': { name: 'Room Summary', icon: 'mdi-floor-plan' },
   /** Opt-in map of a sensor's IP/country list attribute (configured per tile). */
   'glance.threat_map': { name: 'Threat Map', icon: 'mdi-earth' },
+  /** Opt-in live countdowns from Home Assistant voice satellites' timer_list entities. */
+  'glance.voice_timers': { name: 'Voice Timers', icon: 'mdi-timer-outline' },
 };
 
 export const isSpecialTile = (entityId: string): boolean =>

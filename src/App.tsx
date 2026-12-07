@@ -31,6 +31,7 @@ import { runNavTransition } from './lib/viewTransition';
 import { HA_TOKEN } from './config';
 import type { RoomEntity, DashView } from './types';
 import { isRoomTile, roomAreaId, roomSummaryOpts } from './lib/roomTile';
+import { VOICE_TIMERS_TILE_ID } from './lib/voiceTimers';
 
 export default function App() {
   const { t } = useTranslation();
@@ -63,15 +64,24 @@ export default function App() {
   // Full-bleed now-playing "lock screen" (issue #18), opened by tapping a
   // playing media tile that carries artwork.
   const [takeoverEntity, setTakeoverEntity] = useState<string | null>(null);
-  // Registries are large on big installs — only load them when a Room tile needs them.
-  const hasRoomTiles = useMemo(
+  // Registries are large on big installs — only load them when a Room tile
+  // (or a Voice Timers tile, for its speaker/room labels) needs them.
+  const needsRegistries = useMemo(
     () =>
       views.some((v) =>
-        viewRows(v).some((r) => r.columns.some((c) => c.entities.some((e) => isRoomTile(e.entity_id)))),
+        viewRows(v).some((r) =>
+          r.columns.some((c) =>
+            c.entities.some((e) => isRoomTile(e.entity_id) || e.entity_id === VOICE_TIMERS_TILE_ID),
+          ),
+        ),
       ),
     [views],
   );
-  const { areas, getRoomSummary } = useAreaRegistry(haConnection, entities, hasRoomTiles || editing);
+  const { areas, getRoomSummary, getEntityAreaName } = useAreaRegistry(
+    haConnection,
+    entities,
+    needsRegistries || editing,
+  );
   const [showSettings, setShowSettings] = useState(false);
   const [showPages, setShowPages] = useState(false);
   const [scenePicker, setScenePicker] = useState(false);
@@ -463,6 +473,7 @@ export default function App() {
             getMaPlayers={getMaPlayers}
             areas={areas}
             getRoomSummary={getRoomSummary}
+            getEntityAreaName={getEntityAreaName}
             onOpenRoom={setRoomFlyout}
           />
         )}
